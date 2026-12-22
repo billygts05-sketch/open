@@ -1,0 +1,100 @@
+# Stack Docker BugClear : API + web (Caddy) sur la même origine.
+# Utilisation (depuis infra/docker) :
+#   cp .env.example .env   # puis renseigner au minimum JWT_SECRET et PUBLIC_URL
+#   docker compose up -d --build
+# Voir README.md pour la mise en production (HTTPS, Paddle Billing, sauvegardes).
+
+name: bugclear
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/api.Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: "4000"
+      # Origine publique de l'interface (première origine CORS) : sert aussi de page de retour du
+      # checkout Paddle (`https://<domaine>/?_ptxn=...`). L'interface est servie sur cette origine.
+      CORS_ORIGIN: ${PUBLIC_URL:?Définir PUBLIC_URL dans infra/docker/.env (ex. https://app.exemple.fr)}
+      JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET dans infra/docker/.env}
+      DATABASE_PATH: /app/data/bugclear.db
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Caddy est le seul pair autorisé à fournir X-Forwarded-For (réseau Docker privé, port API non publié).
+      TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
+      INTEGRATIONS_ENCRYPTION_KEY: ${INTEGRATIONS_ENCRYPTION_KEY:-}
+      PADDLE_API_KEY: ${PADDLE_API_KEY:-}
+      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET:-}
+      PADDLE_PRICE_PRO: ${PADDLE_PRICE_PRO:-}
+      PADDLE_PRICE_TEAM: ${PADDLE_PRICE_TEAM:-}
+      # Jeton client Paddle.js public (test_.../live_...), transmis au navigateur via le catalogue.
+      PADDLE_CLIENT_TOKEN: ${PADDLE_CLIENT_TOKEN:-}
+      PADDLE_ENVIRONMENT: ${PADDLE_ENVIRONMENT:-}
+      # Prix affichés (euros HT/mois/utilisateur), à aligner sur les prix Paddle.
+      PRICE_PRO_MONTHLY: ${PRICE_PRO_MONTHLY:-9}
+      PRICE_TEAM_MONTHLY: ${PRICE_TEAM_MONTHLY:-29}
+      # Réinitialisation de mot de passe par email (Resend ou Brevo) ; vides = fonction désactivée.
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      EMAIL_API_KEY: ${EMAIL_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+    volumes:
+      - api_data:/app/data
+    expose:
+      - "4000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - bugclear
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-}
+        # Informations légales publiques intégrées au build (vide = « À compléter »).
+        VITE_LEGAL_PUBLISHER_NAME: ${VITE_LEGAL_PUBLISHER_NAME:-}
+        VITE_LEGAL_PUBLISHER_FORM: ${VITE_LEGAL_PUBLISHER_FORM:-}
+        VITE_LEGAL_PUBLISHER_CAPITAL: ${VITE_LEGAL_PUBLISHER_CAPITAL:-}
+        VITE_LEGAL_PUBLISHER_ADDRESS: ${VITE_LEGAL_PUBLISHER_ADDRESS:-}
+        VITE_LEGAL_REGISTRATION: ${VITE_LEGAL_REGISTRATION:-}
+        VITE_LEGAL_VAT: ${VITE_LEGAL_VAT:-}
+        VITE_LEGAL_DIRECTOR: ${VITE_LEGAL_DIRECTOR:-}
+        VITE_LEGAL_CONTACT_EMAIL: ${VITE_LEGAL_CONTACT_EMAIL:-}
+        VITE_LEGAL_HOST_NAME: ${VITE_LEGAL_HOST_NAME:-}
+        VITE_LEGAL_HOST_ADDRESS: ${VITE_LEGAL_HOST_ADDRESS:-}
+        VITE_LEGAL_HOST_PHONE: ${VITE_LEGAL_HOST_PHONE:-}
+        VITE_LEGAL_MEDIATOR: ${VITE_LEGAL_MEDIATOR:-}
+        VITE_LEGAL_MEDIATOR_URL: ${VITE_LEGAL_MEDIATOR_URL:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:8080}
+      API_UPSTREAM: ${API_UPSTREAM:-api:4000}
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - bugclear
+
+volumes:
+  api_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  bugclear:
+    driver: bridge

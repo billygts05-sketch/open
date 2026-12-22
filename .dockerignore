@@ -1,0 +1,15 @@
+# Contexte Docker minimal : aucun secret, dépendance, build local ou donnée ne doit entrer dans l'image.
+.git
+.github
+docs
+projet-ingenieur
+**/node_modules
+**/dist
+**/data
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log

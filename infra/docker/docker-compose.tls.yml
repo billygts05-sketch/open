@@ -1,0 +1,13 @@
+# Surcouche HTTPS automatique pour un VPS avec nom de domaine pointant sur le serveur.
+# Prérequis : Docker Compose v2.24+ (directive !override), SITE_ADDRESS=app.exemple.fr dans .env,
+# ports 80 et 443 libres sur l'hôte, PUBLIC_URL=https://app.exemple.fr.
+# Utilisation : docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
+
+services:
+  web:
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Définir SITE_ADDRESS dans infra/docker/.env (ex. app.exemple.fr)}
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"

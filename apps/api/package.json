@@ -1,0 +1,26 @@
+{
+  "name": "@bugclear/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/api.test.ts tests/teams.test.ts tests/reports-projects.test.ts tests/integrations.test.ts tests/billing.test.ts tests/plans.test.ts tests/account.test.ts tests/security.test.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/jwt": "^10.2.9",
+    "@fastify/rate-limit": "^11.3.0",
+    "fastify": "^5.12.10"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

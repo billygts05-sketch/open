@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci
+        working-directory: apps/web
+      - name: Build (TypeScript + Vite)
+        run: npm run build
+        working-directory: apps/web
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+        working-directory: apps/web
+
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci
+        working-directory: apps/api
+      - name: Typecheck
+        run: npm run typecheck
+        working-directory: apps/api
+      - name: Tests
+        run: npm test
+        working-directory: apps/api
+      - name: Build (TypeScript)
+        run: npm run build
+        working-directory: apps/api
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+        working-directory: apps/api
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -f infra/docker/api.Dockerfile -t bugclear-api:ci .
+      - name: Build web image
+        run: docker build -f infra/docker/web.Dockerfile -t bugclear-web:ci .
+      - name: Smoke test API image
+        run: |
+          docker run -d --name bugclear-api \
+            -p 127.0.0.1:4000:4000 \
+            -e API_HOST=0.0.0.0 \
+            -e JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+            -e CORS_ORIGIN=https://app.bugclear.example \
+            bugclear-api:ci
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4000/health | grep -q '"status":"ok"'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs bugclear-api
+          exit 1

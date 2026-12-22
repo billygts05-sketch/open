@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BugClear — Générateur de rapport de bug</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg"></div>
+  <main class="app">
+    <header class="hero">
+      <p class="eyebrow">MVP pour équipes produit & ingénierie</p>
+      <h1>BugClear</h1>
+      <p class="subtitle">Transformez un bug flou en ticket clair, reproductible et prêt à être traité.</p>
+    </header>
+
+    <section class="layout">
+      <form id="bug-form" class="card form-card" autocomplete="off">
+        <div class="card-header">
+          <h2>1. Décrire le bug</h2>
+          <div class="template-row">
+            <label for="template">Modèle rapide</label>
+            <select id="template">
+              <option value="custom">Personnalisé</option>
+              <option value="ui">Bug UI</option>
+              <option value="api">Bug API</option>
+              <option value="perf">Problème de performance</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid">
+          <label class="field">
+            <span>Titre du bug *</span>
+            <input id="title" type="text" placeholder="Ex: Le bouton Paiement ne répond pas sur mobile" required />
+          </label>
+
+          <label class="field">
+            <span>Sévérité</span>
+            <select id="severity">
+              <option value="Bloquante">Bloquante</option>
+              <option value="Majeure" selected>Majeure</option>
+              <option value="Mineure">Mineure</option>
+              <option value="Cosmétique">Cosmétique</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid">
+          <label class="field">
+            <span>Environnement *</span>
+            <input id="environment" type="text" placeholder="Ex: Chrome 126, Windows 11, Prod" required />
+          </label>
+          <label class="field">
+            <span>Version / build</span>
+            <input id="version" type="text" placeholder="Ex: v2.4.1 (commit abc123)" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Étapes de reproduction *</span>
+          <textarea id="steps" rows="5" placeholder="1. Aller sur...&#10;2. Cliquer sur...&#10;3. Observer..." required></textarea>
+        </label>
+
+        <div class="grid">
+          <label class="field">
+            <span>Comportement attendu *</span>
+            <textarea id="expected" rows="4" placeholder="Décrire ce qui aurait dû se passer" required></textarea>
+          </label>
+          <label class="field">
+            <span>Comportement observé *</span>
+            <textarea id="actual" rows="4" placeholder="Décrire ce qui se passe réellement" required></textarea>
+          </label>
+        </div>
+
+        <div class="grid">
+          <label class="field">
+            <span>Preuves (logs, capture, lien)</span>
+            <input id="evidence" type="text" placeholder="Ex: https://... / capture.png / extrait de log" />
+          </label>
+          <label class="field">
+            <span>Impact / contexte</span>
+            <input id="impact" type="text" placeholder="Ex: 20% des utilisateurs checkout impactés" />
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="button" id="generate" class="btn primary">Générer le rapport</button>
+          <button type="button" id="save" class="btn">Sauver brouillon</button>
+          <button type="button" id="clear" class="btn ghost">Effacer</button>
+          <p id="status" class="status" aria-live="polite"></p>
+        </div>
+      </form>
+
+      <section class="card output-card">
+        <div class="card-header output-header">
+          <div>
+            <h2>2. Ticket prêt à partager</h2>
+            <p class="muted">Markdown copiable dans GitHub, Jira, Linear, Slack...</p>
+          </div>
+          <button type="button" id="copy" class="btn primary">Copier</button>
+        </div>
+
+        <div class="quality">
+          <div class="quality-top">
+            <span>Qualité du rapport</span>
+            <span id="quality-score">0%</span>
+          </div>
+          <div class="bar"><div id="quality-bar" class="bar-fill"></div></div>
+          <p id="quality-hint" class="muted small">Complétez les champs clés pour un ticket exploitable.</p>
+        </div>
+
+        <textarea id="output" rows="22" readonly placeholder="Le rapport généré apparaîtra ici..."></textarea>
+      </section>
+    </section>
+
+    <footer class="footer">
+      <p><strong>Notes :</strong> version gratuite pour générer des rapports, version Pro pour export Jira/Linear/GitHub + modèles d'équipe.</p>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

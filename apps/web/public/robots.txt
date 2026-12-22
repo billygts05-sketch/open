@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+# BugClear : interface publique (générateur, page Tarifs via #/tarifs et pages légales).
+# Aucune ressource privée n'est indexable : l'espace personnel nécessite une session.

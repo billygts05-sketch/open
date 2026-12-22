@@ -1,0 +1,53 @@
+# Reverse proxy et serveur de fichiers de BugClear (image web).
+# - Sert l'application React (fichiers statiques de /srv, fallback SPA sur index.html).
+# - Relaie /api/* et /health vers l'API sur le même origine (cookie de session SameSite=Strict).
+# - En-têtes de sécurité pour les documents et ressources statiques (l'API applique Helmet).
+
+{
+	# Pas d'API d'administration Caddy (localhost:2019) dans le conteneur.
+	admin off
+}
+
+# Adresse du site :
+# - ":8080" (défaut) : HTTP sur le port 8080 (stack Compose locale ou derrière un équilibreur TLS).
+# - "app.exemple.fr" : Caddy obtient et renouvelle automatiquement le certificat HTTPS.
+{$SITE_ADDRESS::8080} {
+	encode zstd gzip
+
+	# Retire l'en-tête Server des réponses de l'API (Helmet fournit déjà les en-têtes de sécurité).
+	header -Server
+
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:4000}
+	}
+
+	handle /health {
+		reverse_proxy {$API_UPSTREAM:api:4000}
+	}
+
+	handle {
+		root * /srv
+
+		header {
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			# `payment` reste autorisé : Paddle.js ouvre le checkout dans une iframe et utilise
+			# l'API Payment Request pour certains moyens de paiement (Apple Pay, Google Pay).
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			# Aucun script inline ; 'unsafe-inline' limité aux attributs style (barre de qualité).
+			# Paddle.js n'est chargé que depuis cdn.paddle.com ; l'overlay de paiement et ses
+			# appels éventuels sont limités aux sous-domaines paddle.com.
+			Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.paddle.com; font-src 'self' https://*.paddle.com; connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Cache-Control "no-cache"
+		}
+
+		# Fichiers versionnés par Vite (nom avec empreinte) : cache long et immuable.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+
+		try_files {path} /index.html
+		file_server
+	}
+}
