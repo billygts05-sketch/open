@@ -33,8 +33,9 @@ import { TeamProjectsPanel } from "./features/account/TeamProjectsPanel";
 import { LEGAL_INFO } from "./features/legal/legal";
 import { LegalPage } from "./pages/LegalPages";
 import { PricingPage } from "./pages/PricingPage";
-import { readPublicRoute } from "./pages/routes";
-import type { PublicRoute } from "./pages/routes";
+import { readRoute } from "./pages/routes";
+import type { AppRoute } from "./pages/routes";
+import { ForbiddenPage, NotFoundPage } from "./pages/StatusPages";
 import { copyText } from "./utils/clipboard";
 import {
   ApiError,
@@ -151,7 +152,7 @@ export default function App() {
       : { message: "", isError: false }
   );
 
-  const [route, setRoute] = useState<PublicRoute | null>(() => readPublicRoute());
+  const [route, setRoute] = useState<AppRoute>(() => readRoute());
   const [resetToken, setResetToken] = useState<string | null>(() => readResetToken());
   const [catalog, setCatalog] = useState<BillingCatalog | null>(null);
   const [catalogError, setCatalogError] = useState("");
@@ -233,16 +234,37 @@ export default function App() {
   }
 
   useEffect(() => {
-    const handleHashChange = () => setRoute(readPublicRoute());
+    const handleHashChange = () => setRoute(readRoute());
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
   useEffect(() => {
-    if (route !== null) {
+    if (route.kind !== "home") {
       window.scrollTo(0, 0);
     }
   }, [route]);
+
+  useEffect(() => {
+    // Titre et indexation : les pages d'erreur ne doivent pas être indexées.
+    const titles: Record<AppRoute["kind"], string> = {
+      home: "BugClear - Rapports de bugs clairs",
+      public: "BugClear - Rapports de bugs clairs",
+      forbidden: "Accès refusé - BugClear",
+      "not-found": "Page introuvable - BugClear"
+    };
+    document.title = titles[route.kind];
+
+    const robots = document.querySelector('meta[name="robots"]');
+    if (robots) {
+      robots.setAttribute(
+        "content",
+        route.kind === "forbidden" || route.kind === "not-found"
+          ? "noindex, nofollow"
+          : "index, follow"
+      );
+    }
+  }, [route.kind]);
 
   useEffect(() => {
     void loadCatalog();
@@ -627,7 +649,7 @@ export default function App() {
   }
 
   function handleOpenAccount(): void {
-    if (route !== null) {
+    if (route.kind !== "home") {
       // L'espace personnel vit sur la page du générateur.
       window.location.hash = "#/";
     }
@@ -823,7 +845,8 @@ export default function App() {
       />
     ) : null;
   // Sur les pages publiques (tarifs, pages légales), le panneau n'apparaît que pour un lien de réinitialisation.
-  const accountVisible = accountPanel !== null && (route === null || resetToken !== null);
+  const accountVisible =
+    accountPanel !== null && (route.kind === "home" || resetToken !== null);
 
   return (
     <>
@@ -877,7 +900,7 @@ export default function App() {
       </header>
 
       <main id="main" className="page" tabIndex={-1}>
-        {route === null ? (
+        {route.kind === "home" ? (
           <>
             <section className="intro">
               <p className="kicker">Pour les équipes produit et ingénierie</p>
@@ -960,10 +983,10 @@ export default function App() {
               </>
             ) : null}
           </>
-        ) : (
+        ) : route.kind === "public" ? (
           <>
             {accountVisible ? accountPanel : null}
-            {route === "tarifs" ? (
+            {route.page === "tarifs" ? (
               <PricingPage
                 catalog={catalog}
                 catalogError={catalogError}
@@ -971,9 +994,13 @@ export default function App() {
                 onRetryCatalog={() => void loadCatalog()}
               />
             ) : (
-              <LegalPage page={route} />
+              <LegalPage page={route.page} />
             )}
           </>
+        ) : route.kind === "forbidden" ? (
+          <ForbiddenPage signedIn={user !== null} onOpenAccount={handleOpenAccount} />
+        ) : (
+          <NotFoundPage />
         )}
       </main>
 

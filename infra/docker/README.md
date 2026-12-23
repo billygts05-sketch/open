@@ -14,7 +14,7 @@ Internet (HTTPS) ─▶ web (Caddy : fichiers statiques + reverse proxy)
 ```
 
 - **Même origine** : l'interface appelle `/api/...` sur son propre domaine ; le cookie de session `SameSite=Strict` et le cookie CSRF fonctionnent sans configuration CORS cross-origin.
-- **En-têtes de sécurité** : Caddy en ajoute pour les documents et ressources statiques (CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) ; l'API applique Helmet sur ses propres réponses. La CSP autorise Paddle.js (`script-src https://cdn.paddle.com`) et l'overlay de paiement (`https://*.paddle.com` pour `connect-src`, `frame-src`, `img-src`, `font-src`) ; `Permissions-Policy` ne bloque pas `payment` (nécessaire à certains moyens de paiement Paddle).
+- **En-têtes de sécurité** : Caddy en ajoute pour les documents et ressources statiques, y compris la page 404 (CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) ; l'API applique Helmet sur ses propres réponses. La CSP autorise Paddle.js (`script-src https://cdn.paddle.com`) et l'overlay de paiement (`https://*.paddle.com` pour `connect-src`, `frame-src`, `img-src`, `font-src`) ; `Permissions-Policy` ne bloque pas `payment` (nécessaire à certains moyens de paiement Paddle).
 - **Images** : build multi-étapes à partir de la racine du dépôt (`.dockerignore` exclut `.env`, bases, `node_modules`, `dist`). L'image API tourne avec l'utilisateur non privilégié `node`, sans dépendances de développement ; l'image web sert le build Vite via Caddy.
 
 ## Fichiers
@@ -23,7 +23,7 @@ Internet (HTTPS) ─▶ web (Caddy : fichiers statiques + reverse proxy)
 - `docker-compose.tls.yml` : surcouche HTTPS automatique pour un VPS avec nom de domaine (Caddy obtient et renouvelle le certificat).
 - `api.Dockerfile` : image de production de l'API Fastify (Node 24 alpine, `NODE_ENV=production`, healthcheck `/health`).
 - `web.Dockerfile` : build Vite puis image Caddy (`VITE_API_URL` vide par défaut = même origine ; build args `VITE_LEGAL_*` pour l'identité légale affichée).
-- `Caddyfile` : serveur statique + reverse proxy `/api/*` et `/health`, en-têtes de sécurité, compression.
+- `Caddyfile` : serveur statique + reverse proxy `/api/*` et `/health`, en-têtes de sécurité, compression ; un chemin inconnu renvoie la page 404 statique (`404.html`) avec le statut HTTP 404 et les mêmes en-têtes de sécurité ; les assets `/assets/*` sont servis en cache long immuable.
 - `.env.example` : modèle de configuration (à copier en `.env`, ignoré par Git).
 
 ## Prérequis

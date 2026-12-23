@@ -20,6 +20,7 @@ BugClear est un outil qui aide les équipes produit/ingénierie à transformer d
 - Mot de passe oublié par email (optionnel, activé quand un fournisseur Resend ou Brevo est configuré) et sessions invalidées après réinitialisation.
 - Données personnelles : export JSON du compte et suppression définitive (mot de passe demandé, abonnement payant résilié au préalable).
 - Pages publiques : tarifs, mentions légales, CGU/CGV, confidentialité, cookies.
+- Pages d'erreur dédiées : 403 (accès refusé) et 404 (page introuvable), y compris pour les chemins inconnus (statut HTTP 404).
 
 ## Offres et fonctionnalités rentables
 

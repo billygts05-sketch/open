@@ -1361,3 +1361,71 @@ textarea[aria-invalid="true"] {
     flex: 1 1 auto;
   }
 }
+
+/* Pages d'erreur (403 / 404) */
+.status-page {
+  display: flex;
+  justify-content: center;
+}
+
+.status-card {
+  width: 100%;
+  max-width: 720px;
+  padding: 32px;
+}
+
+.status-code {
+  display: inline-block;
+  margin: 0 0 14px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-card .kicker {
+  margin-bottom: 8px;
+}
+
+.status-card h1 {
+  font-size: clamp(30px, 4.5vw, 42px);
+  letter-spacing: -0.02em;
+}
+
+.status-card .lede {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.status-actions {
+  margin-top: 22px;
+}
+
+.status-help {
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.status-help a {
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+a.btn {
+  display: inline-block;
+  text-decoration: none;
+}
+
+@media (max-width: 680px) {
+  .status-card {
+    padding: 22px;
+  }
+}

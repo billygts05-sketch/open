@@ -1,6 +1,12 @@
 export type PublicRoute = "tarifs" | "mentions-legales" | "cgu" | "confidentialite" | "cookies";
 
-const ROUTES: readonly PublicRoute[] = [
+export type AppRoute =
+  | { kind: "home" }
+  | { kind: "public"; page: PublicRoute }
+  | { kind: "forbidden" }
+  | { kind: "not-found" };
+
+const PUBLIC_ROUTES: readonly PublicRoute[] = [
   "tarifs",
   "mentions-legales",
   "cgu",
@@ -8,9 +14,41 @@ const ROUTES: readonly PublicRoute[] = [
   "cookies"
 ];
 
-/** Lit la page publique depuis le fragment d'URL (`#/tarifs`, `#/cgu`, ...). */
-export function readPublicRoute(hash: string = window.location.hash): PublicRoute | null {
-  const candidate = hash.replace(/^#\/?/, "").replace(/\/+$/, "");
+const FORBIDDEN_SEGMENT = "acces-refuse";
 
-  return (ROUTES as readonly string[]).includes(candidate) ? (candidate as PublicRoute) : null;
+function isRootPath(pathname: string): boolean {
+  return pathname === "/" || pathname === "/index.html";
+}
+
+/**
+ * Lit la route de l'application :
+ * - chemin inconnu (`/exemple`) -> page 404 ;
+ * - fragment vide ou `#/` -> accueil (générateur) ;
+ * - fragment public connu (`#/tarifs`, `#/cgu`, ...) -> page publique ;
+ * - `#/acces-refuse` -> page 403 ;
+ * - tout autre fragment -> page 404.
+ */
+export function readRoute(
+  hash: string = window.location.hash,
+  pathname: string = window.location.pathname
+): AppRoute {
+  if (!isRootPath(pathname)) {
+    return { kind: "not-found" };
+  }
+
+  const fragment = hash.replace(/^#\/?/, "").replace(/\/+$/, "");
+
+  if (fragment === "") {
+    return { kind: "home" };
+  }
+
+  if (fragment === FORBIDDEN_SEGMENT) {
+    return { kind: "forbidden" };
+  }
+
+  if ((PUBLIC_ROUTES as readonly string[]).includes(fragment)) {
+    return { kind: "public", page: fragment as PublicRoute };
+  }
+
+  return { kind: "not-found" };
 }

@@ -1,11 +1,29 @@
 # Reverse proxy et serveur de fichiers de BugClear (image web).
-# - Sert l'application React (fichiers statiques de /srv, fallback SPA sur index.html).
-# - Relaie /api/* et /health vers l'API sur le même origine (cookie de session SameSite=Strict).
+# - Sert l'application React (fichiers statiques de /srv).
+# - Relaie /api/* et /health vers l'API sur la même origine (cookie de session SameSite=Strict).
 # - En-têtes de sécurité pour les documents et ressources statiques (l'API applique Helmet).
-
+# - Chemin inconnu : page 404 statique (/404.html) servie avec le statut HTTP 404.
 {
 	# Pas d'API d'administration Caddy (localhost:2019) dans le conteneur.
 	admin off
+}
+
+# En-têtes de sécurité des documents et ressources statiques (snippet partagé avec la page 404).
+(security_headers) {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# `payment` reste autorisé : Paddle.js ouvre le checkout dans une iframe et utilise
+		# l'API Payment Request pour certains moyens de paiement (Apple Pay, Google Pay).
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		# Aucun script inline ; 'unsafe-inline' limité aux attributs style (barre de qualité).
+		# Paddle.js n'est chargé que depuis cdn.paddle.com ; l'overlay de paiement et ses
+		# appels éventuels sont limités aux sous-domaines paddle.com.
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.paddle.com; font-src 'self' https://*.paddle.com; connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Cache-Control "no-cache"
+	}
 }
 
 # Adresse du site :
@@ -27,27 +45,23 @@
 
 	handle {
 		root * /srv
-
-		header {
-			X-Content-Type-Options "nosniff"
-			X-Frame-Options "DENY"
-			Referrer-Policy "strict-origin-when-cross-origin"
-			# `payment` reste autorisé : Paddle.js ouvre le checkout dans une iframe et utilise
-			# l'API Payment Request pour certains moyens de paiement (Apple Pay, Google Pay).
-			Permissions-Policy "camera=(), microphone=(), geolocation=()"
-			Strict-Transport-Security "max-age=31536000; includeSubDomains"
-			# Aucun script inline ; 'unsafe-inline' limité aux attributs style (barre de qualité).
-			# Paddle.js n'est chargé que depuis cdn.paddle.com ; l'overlay de paiement et ses
-			# appels éventuels sont limités aux sous-domaines paddle.com.
-			Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.paddle.com; font-src 'self' https://*.paddle.com; connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-			Cache-Control "no-cache"
-		}
+		import security_headers
 
 		# Fichiers versionnés par Vite (nom avec empreinte) : cache long et immuable.
+		# Le préfixe `>` force le remplacement du Cache-Control « no-cache » du snippet.
 		@assets path /assets/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header @assets >Cache-Control "public, max-age=31536000, immutable"
 
-		try_files {path} /index.html
+		# L'application utilise le fragment d'URL (#/tarifs, #/cgu, ...) : un chemin inconnu
+		# n'a pas de fallback SPA et déclenche la page 404 ci-dessous (statut HTTP 404).
+		file_server
+	}
+
+	handle_errors 404 {
+		header -Server
+		root * /srv
+		import security_headers
+		rewrite * /404.html
 		file_server
 	}
 }
