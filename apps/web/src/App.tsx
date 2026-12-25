@@ -1013,6 +1013,7 @@ export default function App() {
           <a href="#/tarifs">Tarifs</a>
           <a href="#/mentions-legales">Mentions légales</a>
           <a href="#/cgu">CGU / CGV</a>
+          <a href="#/remboursement">Remboursement</a>
           <a href="#/confidentialite">Confidentialité</a>
           <a href="#/cookies">Cookies</a>
           {LEGAL_INFO.contactMailto ? (

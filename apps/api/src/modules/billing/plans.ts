@@ -27,7 +27,7 @@ export const PLAN_LABELS: Record<Plan, string> = {
 export interface PlanCatalogEntry {
   id: Plan;
   name: string;
-  /** Prix mensuel par utilisateur en centimes d'euro, hors taxes. */
+  /** Prix mensuel forfaitaire par compte en centimes d'euro, hors taxes. */
   priceCents: number;
   limits: PlanLimits;
   /** Achat en ligne possible sur ce serveur (paiement configuré). */

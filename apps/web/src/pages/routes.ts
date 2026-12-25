@@ -1,4 +1,10 @@
-export type PublicRoute = "tarifs" | "mentions-legales" | "cgu" | "confidentialite" | "cookies";
+export type PublicRoute =
+  | "tarifs"
+  | "mentions-legales"
+  | "cgu"
+  | "remboursement"
+  | "confidentialite"
+  | "cookies";
 
 export type AppRoute =
   | { kind: "home" }
@@ -10,6 +16,7 @@ const PUBLIC_ROUTES: readonly PublicRoute[] = [
   "tarifs",
   "mentions-legales",
   "cgu",
+  "remboursement",
   "confidentialite",
   "cookies"
 ];

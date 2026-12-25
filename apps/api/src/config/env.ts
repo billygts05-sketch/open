@@ -20,7 +20,7 @@ export interface PaddleConfig {
   webOrigin: string;
 }
 
-/** Prix d'affichage des offres payantes (centimes d'euro par mois et par utilisateur, hors taxes). */
+/** Prix d'affichage des offres payantes (centimes d'euro par mois et par compte, hors taxes). */
 export interface PlanPrices {
   proCents: number;
   teamCents: number;

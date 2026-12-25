@@ -32,7 +32,7 @@ services:
       # Jeton client Paddle.js public (test_.../live_...), transmis au navigateur via le catalogue.
       PADDLE_CLIENT_TOKEN: ${PADDLE_CLIENT_TOKEN:-}
       PADDLE_ENVIRONMENT: ${PADDLE_ENVIRONMENT:-}
-      # Prix affichés (euros HT/mois/utilisateur), à aligner sur les prix Paddle.
+      # Prix affichés (euros HT/mois/compte), à aligner sur les prix Paddle.
       PRICE_PRO_MONTHLY: ${PRICE_PRO_MONTHLY:-9}
       PRICE_TEAM_MONTHLY: ${PRICE_TEAM_MONTHLY:-29}
       # Réinitialisation de mot de passe par email (Resend ou Brevo) ; vides = fonction désactivée.

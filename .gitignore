@@ -30,3 +30,6 @@ data/
 Thumbs.db
 .idea/
 .vscode/
+
+# Outils locaux de l'agent
+.agents/

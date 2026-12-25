@@ -14,6 +14,7 @@ interface LegalPageProps {
 const PAGE_TITLES: Record<LegalRoute, string> = {
   "mentions-legales": "Mentions légales",
   cgu: "Conditions générales d'utilisation et de vente",
+  remboursement: "Politique de remboursement",
   confidentialite: "Politique de confidentialité",
   cookies: "Gestion des cookies"
 };
@@ -50,6 +51,7 @@ function LegalNav({ page }: { page: LegalRoute }) {
   const links: Array<{ route: LegalRoute; label: string }> = [
     { route: "mentions-legales", label: "Mentions légales" },
     { route: "cgu", label: "CGU / CGV" },
+    { route: "remboursement", label: "Remboursement" },
     { route: "confidentialite", label: "Confidentialité" },
     { route: "cookies", label: "Cookies" }
   ];
@@ -247,10 +249,11 @@ function ConditionsGenerales() {
       <h2>5. Offres, prix et paiement</h2>
       <p>
         Le service propose une offre gratuite (« Free ») et des offres payantes (« Pro » et
-        « Team »). Les prix en vigueur, exprimés en euros hors taxes par mois et par utilisateur,
-        sont affichés sur la page <a href="#/tarifs">Tarifs</a>. La TVA applicable est ajoutée au
-        moment du paiement. Les limites de chaque offre (nombre de rapports, d'équipes et de
-        membres) sont celles affichées sur cette page et rappelées dans l'espace personnel.
+        « Team »). Les prix en vigueur, exprimés en euros hors taxes par mois et par compte
+        (forfait), sont affichés sur la page <a href="#/tarifs">Tarifs</a>. La TVA applicable
+        est ajoutée au moment du paiement. Les limites de chaque offre (nombre de rapports,
+        d'équipes et de membres) sont celles affichées sur cette page et rappelées dans
+        l'espace personnel.
       </p>
       <p>
         Les paiements sont traités par Paddle (Paddle.com Market Ltd, ou l'entité Paddle
@@ -273,7 +276,8 @@ function ConditionsGenerales() {
         de la conclusion du contrat. En souscrivant et en demandant l'accès immédiat au service,
         ils reconnaissent que l'exécution commence avant l'expiration de ce délai et que le droit
         de rétractation ne pourra plus être exercé pour la période déjà exécutée, conformément à
-        l'article L221-28 du Code de la consommation.
+        l'article L221-28 du Code de la consommation. Les modalités de remboursement sont
+        précisées dans la <a href="#/remboursement">politique de remboursement</a>.
       </p>
 
       <h2>6. Disponibilité et évolutions</h2>
@@ -573,6 +577,52 @@ function Cookies() {
   );
 }
 
+function Remboursement() {
+  return (
+    <>
+      <p>
+        Les abonnements payants BugClear sont vendus par Paddle, revendeur officiel (Merchant of
+        Record). Les demandes de remboursement sont traitées par Paddle selon les présentes
+        modalités et les droits légaux applicables.
+      </p>
+
+      <h2>1. Droit de rétractation (14 jours)</h2>
+      <p>
+        Si vous êtes consommateur, vous disposez d'un délai de quatorze (14) jours à compter de
+        la souscription pour exercer votre droit de rétractation sans motif. Pour un premier
+        abonnement, le remboursement est intégral lorsque la demande intervient dans ce délai,
+        sauf si le service a été pleinement exécuté avec votre accord exprès et votre
+        renoncement à ce droit. La demande peut être adressée par email à <ContactValue /> ou
+        depuis le portail de facturation Paddle accessible dans votre espace personnel.
+      </p>
+
+      <h2>2. Renouvellement et résiliation</h2>
+      <p>
+        Au-delà du délai de rétractation, l'abonnement mensuel se renouvelle par tacite
+        reconduction. Vous pouvez le résilier à tout moment depuis « Gérer mon abonnement » ; la
+        résiliation prend effet à la fin de la période déjà réglée. Les sommes correspondant à
+        la période en cours ne sont pas remboursées au prorata, sauf disposition légale
+        contraire ou geste commercial accordé par l'éditeur.
+      </p>
+
+      <h2>3. Traitement des demandes</h2>
+      <p>
+        Pour toute demande, indiquez l'adresse email du compte et, si possible, la référence de
+        la facture Paddle. Une demande éligible est traitée dans un délai de quatorze (14) jours
+        par Paddle sur le moyen de paiement initial. Les remboursements peuvent apparaître sur
+        votre relevé sous un délai supplémentaire dépendant de votre banque.
+      </p>
+
+      <h2>4. Droits légaux</h2>
+      <p>
+        Ces modalités ne limitent pas les droits dont vous disposez en vertu de la loi
+        applicable, notamment en cas de service non conforme ou non fourni. Pour toute question :{" "}
+        <ContactValue />.
+      </p>
+    </>
+  );
+}
+
 export function LegalPage({ page }: LegalPageProps) {
   return (
     <div className="public-page">
@@ -595,6 +645,8 @@ export function LegalPage({ page }: LegalPageProps) {
             <MentionsLegales />
           ) : page === "cgu" ? (
             <ConditionsGenerales />
+          ) : page === "remboursement" ? (
+            <Remboursement />
           ) : page === "confidentialite" ? (
             <Confidentialite />
           ) : (

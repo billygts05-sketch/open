@@ -336,7 +336,7 @@ Catalogue des offres construit par `buildPlanCatalog` (source unique des limites
 ```
 
 - `clientToken` : jeton client Paddle.js **public** (`test_…` en sandbox, `live_…` en live) permettant à l'interface d'ouvrir l'overlay de paiement ; jamais la clé API Paddle (`pdl_…`). `null` si la facturation en ligne est désactivée.
-- `priceCents` : prix mensuel par utilisateur en centimes d'euro, **hors taxes** (configurable via `PRICE_PRO_MONTHLY` / `PRICE_TEAM_MONTHLY`, défauts 900 / 2900). Ces montants sont ceux affichés : ils doivent correspondre aux prix réels configurés dans Paddle (la TVA est ajoutée par Paddle au paiement).
+- `priceCents` : prix mensuel forfaitaire par compte en centimes d'euro, **hors taxes** (configurable via `PRICE_PRO_MONTHLY` / `PRICE_TEAM_MONTHLY`, défauts 900 / 2900). Ces montants sont ceux affichés : ils doivent correspondre aux prix réels configurés dans Paddle (la TVA est ajoutée par Paddle au paiement).
 - `limits` : `null` = illimité.
 - `purchasable` : `true` seulement si la facturation est activée et que le prix Paddle de l'offre est configuré (`pro` : `PADDLE_PRICE_PRO`, `team` : `PADDLE_PRICE_TEAM`). L'offre `free` n'est jamais achetée en ligne.
 
@@ -414,7 +414,7 @@ Données transmises à Paddle : `custom_data: { userId, plan }` et `customer_id`
 
 Source unique : `apps/api/src/modules/billing/plans.ts` (réutilisée par le catalogue public et l'interface).
 
-| Offre | Rapports possédés | Équipes administrées | Membres par équipe | Export intégrations | Prix indicatif (HTTC/mois/utilisateur) |
+| Offre | Rapports possédés | Équipes administrées | Membres par équipe | Export intégrations | Prix indicatif (HT/mois/compte) |
 | --- | --- | --- | --- | --- | --- |
 | Free | 20 | 1 | 3 | Non | 0 € |
 | Pro | 500 | 1 | 5 | Oui | 9 € |

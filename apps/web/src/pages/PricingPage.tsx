@@ -69,9 +69,7 @@ export function PricingPage({
                   </div>
                   <p className="plan-price">
                     <strong>{formatPlanPrice(entry.priceCents)}</strong>
-                    <span>
-                      {entry.priceCents === 0 ? " / mois" : " / mois / utilisateur"}
-                    </span>
+                    <span> / mois, par compte</span>
                   </p>
                   <p className="plan-desc">{PLAN_DESCRIPTIONS[entry.id]}</p>
                   <ul className="plan-features">
@@ -93,8 +91,8 @@ export function PricingPage({
           </div>
 
           <p className="hint pricing-note">
-            Prix mensuels par utilisateur, hors taxes ; TVA applicable ajoutée au paiement. Sans
-            engagement, résiliable à tout moment depuis l'espace personnel.
+            Prix mensuels forfaitaires par compte, hors taxes ; TVA applicable ajoutée au
+            paiement. Sans engagement, résiliable à tout moment depuis l'espace personnel.
           </p>
         </>
       )}
@@ -103,13 +101,17 @@ export function PricingPage({
         <section className="panel public-panel">
           <h2>Paiement et facturation</h2>
           <p>
-            Les abonnements sont mensuels, par utilisateur et sans engagement. Les paiements
-            sont traités par Paddle, notre revendeur officiel (Merchant of Record), dans une
-            fenêtre de paiement sécurisée : Paddle établit les factures, collecte la TVA
+            Les abonnements sont mensuels, facturés au forfait par compte et sans engagement.
+            Les paiements sont traités par Paddle, notre revendeur officiel (Merchant of Record),
+            dans une fenêtre de paiement sécurisée : Paddle établit les factures, collecte la TVA
             applicable et aucune donnée bancaire n'est reçue ni conservée par BugClear. La
             résiliation s'effectue à tout moment depuis « Gérer mon abonnement » ; l'offre
             payante reste active jusqu'à la fin de la période déjà réglée, puis le compte
             repasse en Free.
+          </p>
+          <p>
+            Les conditions de remboursement sont détaillées dans la{" "}
+            <a href="#/remboursement">politique de remboursement</a>.
           </p>
           <p>
             La suppression définitive du compte résilie immédiatement l'abonnement payant actif

@@ -198,9 +198,7 @@ export function BillingPanel({
                       </div>
                       <p className="plan-price">
                         <strong>{formatPlanPrice(entry.priceCents)}</strong>
-                        <span>
-                          {entry.priceCents === 0 ? " / mois" : " / mois / utilisateur"}
-                        </span>
+                        <span> / mois, par compte</span>
                       </p>
                       <p className="plan-desc">{PLAN_DESCRIPTIONS[entry.id]}</p>
                       <ul className="plan-features">
@@ -228,7 +226,8 @@ export function BillingPanel({
                 })}
               </div>
               <p className="hint">
-                Prix mensuels par utilisateur, hors taxes ; TVA applicable ajoutée au paiement.
+                Prix mensuels forfaitaires par compte, hors taxes ; TVA applicable ajoutée au
+                paiement.
                 Paiement sécurisé par Paddle, notre revendeur officiel (Merchant of Record) ;
                 résiliable à tout moment depuis « Gérer mon abonnement ».
               </p>

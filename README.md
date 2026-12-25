@@ -25,8 +25,8 @@ BugClear est un outil qui aide les équipes produit/ingénierie à transformer d
 ## Offres et fonctionnalités rentables
 
 - **Free** : générateur, 20 rapports, 1 équipe (3 membres), sans export vers les intégrations.
-- **Pro** (9 € HT/mois/utilisateur par défaut) : 500 rapports, 1 équipe (5 membres), export vers GitHub / Jira / Linear / Slack.
-- **Team** (29 € HT/mois/utilisateur par défaut) : rapports et équipes illimités, 25 membres par équipe, export.
+- **Pro** (9 € HT/mois par compte, forfait) : 500 rapports, 1 équipe (5 membres), export vers GitHub / Jira / Linear / Slack.
+- **Team** (29 € HT/mois par compte, forfait) : rapports et équipes illimités, 25 membres par équipe, export.
 - Paiement et gestion de l'abonnement via Paddle Billing (Paddle agit comme revendeur officiel / Merchant of Record : encaissement, factures et TVA) : checkout par overlay Paddle.js et portail client (optionnels : sans configuration Paddle, la facturation en ligne est désactivée mais le paywall et les limites restent appliqués). Les prix affichés se règlent avec `PRICE_PRO_MONTHLY` / `PRICE_TEAM_MONTHLY`.
 - Évolution : templates personnalisés par équipe, analytics qualité, SSO, permissions fines, audit.
 

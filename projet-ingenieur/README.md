@@ -46,8 +46,8 @@ En tant qu'ingénieur logiciel, plusieurs problèmes reviennent au quotidien et 
 
 ### Offre Freemium
 - **Gratuit** : générateur de rapport, modèles de base, export Markdown/copie.
-- **Pro (9 €/mois/utilisateur)** : modèles personnalisés, export vers Jira/Linear/GitHub, historique, champs obligatoires.
-- **Équipe (29 €/mois/utilisateur)** : espace partagé, templates d'équipe, analytics (bugs incomplets, temps de clarification), SSO.
+- **Pro (9 €/mois par compte)** : modèles personnalisés, export vers Jira/Linear/GitHub, historique, champs obligatoires.
+- **Équipe (29 €/mois par compte)** : espace partagé, templates d'équipe, analytics (bugs incomplets, temps de clarification), SSO.
 
 ### Canaux d'acquisition
 - Publication en outil gratuit en ligne (SEO : "bug report template", "modèle rapport de bug").
