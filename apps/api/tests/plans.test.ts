@@ -11,6 +11,7 @@ import type { AppConfig, PaddleConfig } from "../src/config/env.js";
 import { openDatabase } from "../src/database/db.js";
 import { getSubscription, getUserPlan, upsertSubscription } from "../src/modules/billing/repository.js";
 import { sessionFromResponse, TEST_PASSWORD, type TestSession } from "./helpers.js";
+import { createPaddleUserBinding } from "../src/modules/billing/paddle.js";
 
 const ENCRYPTION_KEY = "0123456789abcdef".repeat(4);
 const PADDLE_API_KEY = `pdl_sdbx_apikey_${"a".repeat(26)}_${"B".repeat(22)}_abc`;
@@ -23,6 +24,11 @@ const TXN_ID = "txn_01h2b0qpjc0xt8k5aw6nsdec4p";
 const CHECKOUT_URL = `${WEB_ORIGIN}/?_ptxn=${TXN_ID}`;
 const CUSTOMER_ID = "ctm_01jcdaf4zgm2fxw3nc0e4fn137";
 const TEAM_CUSTOMER_ID = "ctm_01jcdaf4zgm2fxw3nc0e4fn138";
+const JWT_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
+
+function userBinding(userId: string): string {
+  return createPaddleUserBinding(JWT_SECRET, userId);
+}
 
 const paddleConfig: PaddleConfig = {
   environment: "sandbox",
@@ -40,7 +46,7 @@ function makeConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     host: "127.0.0.1",
     port: 0,
     webOrigins: [WEB_ORIGIN],
-    jwtSecret: "test-secret-0123456789abcdef0123456789abcdef",
+    jwtSecret: JWT_SECRET,
     dbPath: ":memory:",
     logLevel: "silent",
     trustProxy: false,
@@ -314,7 +320,7 @@ test("offre Pro : rapports élargis, membres jusqu'à 5, une seule équipe", asy
       id: "sub_pro0001",
       customer_id: CUSTOMER_ID,
       status: "active",
-      custom_data: { userId: owner.id, plan: "pro" },
+      custom_data: { userId: owner.id, plan: "pro", binding: userBinding(owner.id) },
       items: [{ price: { id: PADDLE_PRICE_PRO }, quantity: 1 }]
     });
     assert.equal((await sendWebhook(app, activation)).statusCode, 200);
@@ -400,10 +406,14 @@ test("offre Team : achat, activation, export débloqué et limites retirées", a
     assert.equal(requests.length, 1);
     const body = JSON.parse(requests[0].body) as {
       items: Array<{ price_id: string; quantity: number }>;
-      custom_data: { userId: string; plan: string };
+      custom_data: { userId: string; plan: string; binding: string };
     };
     assert.deepEqual(body.items, [{ price_id: PADDLE_PRICE_TEAM, quantity: 1 }]);
-    assert.deepEqual(body.custom_data, { userId: owner.id, plan: "team" });
+    assert.deepEqual(body.custom_data, {
+      userId: owner.id,
+      plan: "team",
+      binding: userBinding(owner.id)
+    });
     assert.equal(requests[0].body.includes(PADDLE_API_KEY), false);
 
     for (const invalidBody of [{ plan: "enterprise" }, { plan: "team", extra: true }]) {
@@ -422,7 +432,7 @@ test("offre Team : achat, activation, export débloqué et limites retirées", a
       id: "sub_team0001",
       customer_id: TEAM_CUSTOMER_ID,
       status: "active",
-      custom_data: { userId: owner.id },
+      custom_data: { userId: owner.id, binding: userBinding(owner.id) },
       items: [{ price: { id: PADDLE_PRICE_TEAM }, quantity: 1 }],
       current_billing_period: {
         starts_at: new Date(nowMs).toISOString(),
@@ -591,10 +601,14 @@ test("offre Team non configurée : achat refusé, offre Pro toujours disponible"
     assert.equal(requests.length, 1);
     const body = JSON.parse(requests[0].body) as {
       items: Array<{ price_id: string; quantity: number }>;
-      custom_data: { userId: string; plan: string };
+      custom_data: { userId: string; plan: string; binding: string };
     };
     assert.deepEqual(body.items, [{ price_id: PADDLE_PRICE_PRO, quantity: 1 }]);
-    assert.deepEqual(body.custom_data, { userId: user.id, plan: "pro" });
+    assert.deepEqual(body.custom_data, {
+      userId: user.id,
+      plan: "pro",
+      binding: userBinding(user.id)
+    });
     mock.reset();
   } finally {
     await app.close();

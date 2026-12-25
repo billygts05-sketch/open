@@ -7,6 +7,7 @@ import test, { after } from "node:test";
 import { buildApp } from "../src/app.js";
 import type { FetchLike } from "../src/common/http.js";
 import { loadConfig, type AppConfig, type PaddleConfig } from "../src/config/env.js";
+import { createPaddleUserBinding } from "../src/modules/billing/paddle.js";
 import { sessionFromResponse, TEST_PASSWORD, type TestSession } from "./helpers.js";
 
 const tempDir = mkdtempSync(join(tmpdir(), "bugclear-billing-"));
@@ -110,6 +111,10 @@ function resetFetch(response: () => Response = () => new Response("{}", { status
 
 function authHeaders(auth: TestSession): TestSession["headers"] {
   return auth.headers;
+}
+
+function userBinding(userId: string): string {
+  return createPaddleUserBinding(testConfig.jwtSecret, userId);
 }
 
 async function register(
@@ -288,12 +293,16 @@ test("paywall Pro sur les exports et facturation Paddle", async (t) => {
 
     const body = JSON.parse(call.body) as {
       items: Array<{ price_id: string; quantity: number }>;
-      custom_data: { userId: string; plan: string };
+      custom_data: { userId: string; plan: string; binding: string };
       checkout?: { url: string };
       customer_id?: string;
     };
     assert.deepEqual(body.items, [{ price_id: PADDLE_PRICE, quantity: 1 }]);
-    assert.deepEqual(body.custom_data, { userId: userA.id, plan: "pro" });
+    assert.deepEqual(body.custom_data, {
+      userId: userA.id,
+      plan: "pro",
+      binding: userBinding(userA.id)
+    });
     // Le lien de paiement vient du défaut configuré côté Paddle (`/settings/checkout-url`) :
     // envoyer `checkout.url` échoue si le domaine de l'application n'est pas approuvé.
     assert.equal("checkout" in body, false);
@@ -444,7 +453,7 @@ test("paywall Pro sur les exports et facturation Paddle", async (t) => {
       id: SUBSCRIPTION_ID,
       customer_id: CUSTOMER_ID,
       status: "active",
-      custom_data: { userId: userA.id, plan: "pro" },
+      custom_data: { userId: userA.id, plan: "pro", binding: userBinding(userA.id) },
       items: [{ price: { id: PADDLE_PRICE }, quantity: 1 }],
       current_billing_period: {
         starts_at: new Date(nowMs).toISOString(),
@@ -667,6 +676,20 @@ test("paywall Pro sur les exports et facturation Paddle", async (t) => {
     assert.equal((blockedAgain.json() as { error: { code: string } }).error.code, "PAYWALL_REQUIRED");
     assert.equal(requests.length, 0);
 
+    // Un abonnement past_due reste à régulariser via le portail : pas de second achat.
+    resetFetch();
+    const checkoutWhilePastDue = await app.inject({
+      method: "POST",
+      url: "/api/v1/billing/checkout",
+      headers: headersA
+    });
+    assert.equal(checkoutWhilePastDue.statusCode, 409);
+    assert.equal(
+      (checkoutWhilePastDue.json() as { error: { code: string } }).error.code,
+      "ALREADY_SUBSCRIBED"
+    );
+    assert.equal(requests.length, 0);
+
     const reactivatedEndMs = 1893542400 * 1000;
     // Réactivation sans custom_data : le compte est retrouvé par customer_id.
     const reactivated = paddleEvent("subscription.resumed", nowMs + 30000, {
@@ -746,6 +769,67 @@ test("paywall Pro sur les exports et facturation Paddle", async (t) => {
 
     me = await app.inject({ method: "GET", url: "/api/v1/billing/me", headers: headersA });
     assert.equal((me.json() as { plan: string }).plan, "free");
+
+    // Sécurité : custom_data.plan est choisi par le payeur (Paddle.js public) et
+    // ne peut jamais surclasser le prix réellement souscrit (Pro → Pro, pas Team).
+    const userC = await register(app, `billing-c-${stamp}@example.com`);
+    const proPriceClaimingTeam = paddleEvent("subscription.updated", nowMs + 70000, {
+      id: "sub_pricesecure01",
+      customer_id: "ctm_proprice0101",
+      status: "active",
+      custom_data: { userId: userC.id, plan: "team", binding: userBinding(userC.id) },
+      items: [{ price: { id: PADDLE_PRICE }, quantity: 1 }]
+    });
+    assert.equal(
+      (await sendWebhook(proPriceClaimingTeam, signPayload(proPriceClaimingTeam, signatureNow)))
+        .statusCode,
+      200
+    );
+    me = await app.inject({ method: "GET", url: "/api/v1/billing/me", headers: userC.headers });
+    assert.equal((me.json() as { plan: string }).plan, "pro");
+
+    // Sans signature HMAC valide, impossible de rattacher un abonnement Paddle.js
+    // forgé au compte d'un autre utilisateur ou à un nouveau compte.
+    const userD = await register(app, `billing-d-${stamp}@example.com`);
+    const forgedBinding = paddleEvent("subscription.updated", nowMs + 80000, {
+      id: "sub_bindingforged1",
+      customer_id: "ctm_forgedbinding01",
+      status: "active",
+      custom_data: { userId: userD.id, plan: "team", binding: "0".repeat(43) },
+      items: [{ price: { id: PADDLE_PRICE_TEAM }, quantity: 1 }]
+    });
+    assert.equal(
+      (await sendWebhook(forgedBinding, signPayload(forgedBinding, signatureNow))).statusCode,
+      200
+    );
+    me = await app.inject({ method: "GET", url: "/api/v1/billing/me", headers: userD.headers });
+    assert.equal((me.json() as { plan: string }).plan, "free");
+
+    const hijackAttempt = paddleEvent("subscription.updated", nowMs + 90000, {
+      id: "sub_othercustomer01",
+      customer_id: "ctm_othercustomer0001",
+      status: "active",
+      custom_data: { userId: userC.id, plan: "team" },
+      items: [{ price: { id: PADDLE_PRICE_TEAM }, quantity: 1 }]
+    });
+    assert.equal(
+      (await sendWebhook(hijackAttempt, signPayload(hijackAttempt, signatureNow))).statusCode,
+      200
+    );
+    const conflictingCustomer = paddleEvent("subscription.updated", nowMs + 100000, {
+      id: "sub_secondcustomer01",
+      customer_id: "ctm_secondcustomer001",
+      status: "active",
+      custom_data: { userId: userC.id, plan: "team", binding: userBinding(userC.id) },
+      items: [{ price: { id: PADDLE_PRICE_TEAM }, quantity: 1 }]
+    });
+    assert.equal(
+      (await sendWebhook(conflictingCustomer, signPayload(conflictingCustomer, signatureNow)))
+        .statusCode,
+      200
+    );
+    me = await app.inject({ method: "GET", url: "/api/v1/billing/me", headers: userC.headers });
+    assert.equal((me.json() as { plan: string }).plan, "pro");
     resetFetch();
   });
 });

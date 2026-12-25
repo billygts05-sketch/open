@@ -15,8 +15,10 @@ import {
 } from "./repository.js";
 import {
   createCheckoutSession,
+  createPaddleUserBinding,
   createPortalSession,
-  verifyPaddleSignature
+  verifyPaddleSignature,
+  verifyPaddleUserBinding
 } from "./paddle.js";
 
 const WEBHOOK_BODY_LIMIT = 256 * 1024;
@@ -173,18 +175,15 @@ function readCustomData(data: Record<string, unknown>): Record<string, unknown> 
   return isRecord(data.custom_data) ? data.custom_data : null;
 }
 
-function readCustomDataPlan(data: Record<string, unknown>): PaidPlan | null {
-  const customData = readCustomData(data);
-  const value = customData?.plan;
-
-  return value === "team" || value === "pro" ? value : null;
-}
-
 function readCustomDataUserId(data: Record<string, unknown>): string | null {
   const customData = readCustomData(data);
   const value = customData?.userId;
 
   return typeof value === "string" && value.length > 0 && value.length <= 64 ? value : null;
+}
+
+function readCustomDataBinding(data: Record<string, unknown>): unknown {
+  return readCustomData(data)?.binding;
 }
 
 function readItemsPlan(
@@ -228,30 +227,56 @@ function readPeriodEnd(value: unknown): string | null {
   return ms === null ? null : new Date(ms).toISOString();
 }
 
-function resolveEventUserId(db: Database, data: Record<string, unknown>): string | null {
-  const customDataUserId = readCustomDataUserId(data);
-
-  if (customDataUserId && userExists(db, customDataUserId)) {
-    return customDataUserId;
-  }
-
+function resolveEventUserId(
+  db: Database,
+  data: Record<string, unknown>,
+  bindingSecret: string
+): string | null {
   const customerId = readBillingId(data.customer_id, CUSTOMER_ID_PATTERN);
+  const mappedUserId = customerId ? findUserIdByBillingCustomer(db, customerId) : null;
+  const claimedUserId = readCustomDataUserId(data);
 
-  if (customerId) {
-    return findUserIdByBillingCustomer(db, customerId);
+  // `custom_data` transite par le checkout public Paddle.js : n'accepter
+  // l'identifiant annoncé que s'il porte la signature HMAC émise par l'API.
+  if (
+    claimedUserId &&
+    verifyPaddleUserBinding(bindingSecret, claimedUserId, readCustomDataBinding(data))
+  ) {
+    if (!userExists(db, claimedUserId)) {
+      return null;
+    }
+
+    const existing = getSubscription(db, claimedUserId);
+
+    // Un même compte ne peut pas être rattaché à deux clients Paddle différents.
+    if (
+      existing?.billingCustomerId &&
+      customerId &&
+      existing.billingCustomerId !== customerId
+    ) {
+      return null;
+    }
+
+    if (mappedUserId && mappedUserId !== claimedUserId) {
+      return null;
+    }
+
+    return claimedUserId;
   }
 
-  return null;
+  // Renouvellements et cycles suivants : le client Paddle déjà enregistré fait foi.
+  return mappedUserId;
 }
 
 function applySubscriptionEvent(
   db: Database,
   event: PaddleEvent,
   prices: { pricePro: string; priceTeam: string | null },
+  bindingSecret: string,
   log: FastifyBaseLogger
 ): void {
   const data = event.data;
-  const userId = resolveEventUserId(db, data);
+  const userId = resolveEventUserId(db, data, bindingSecret);
 
   if (!userId) {
     log.warn({ eventType: event.type }, "Webhook Paddle ignoré : compte introuvable");
@@ -267,13 +292,14 @@ function applySubscriptionEvent(
 
   const status =
     readStatus(data.status) ?? (event.type === "subscription.canceled" ? "canceled" : null);
-  // Le plan payant (Pro par défaut, Team via custom_data.plan ou le prix Paddle) n'est
-  // actif que lorsque l'abonnement l'est ; sinon le compte repasse en Free.
+  // L'offre payante vient uniquement des prix Paddle réellement souscrits
+  // (`items[].price.id`). `custom_data.plan` est choisi côté checkout public et
+  // n'est jamais une source d'autorisation. Sans prix reconnu, on conserve
+  // l'offre payante existante (événements partiels) sans jamais surclasser.
+  const pricedPlan = readItemsPlan(data, prices);
   const paidPlan =
-    readCustomDataPlan(data) ??
-    readItemsPlan(data, prices) ??
-    (existing && existing.plan !== "free" ? existing.plan : "pro");
-  const plan = status !== null && PAID_STATUSES.has(status) ? paidPlan : "free";
+    pricedPlan ?? (existing && existing.plan !== "free" ? existing.plan : null);
+  const plan = status !== null && PAID_STATUSES.has(status) && paidPlan !== null ? paidPlan : "free";
   const customerId =
     readBillingId(data.customer_id, CUSTOMER_ID_PATTERN) ?? existing?.billingCustomerId ?? null;
   const subscriptionId =
@@ -296,10 +322,11 @@ function applyPaddleEvent(
   db: Database,
   event: PaddleEvent,
   prices: { pricePro: string; priceTeam: string | null },
+  bindingSecret: string,
   log: FastifyBaseLogger
 ): void {
   if (PADDLE_SUBSCRIPTION_EVENTS.has(event.type)) {
-    applySubscriptionEvent(db, event, prices, log);
+    applySubscriptionEvent(db, event, prices, bindingSecret, log);
   }
   // Événement non géré (transaction.*, etc.) : accusé de réception sans traitement.
 }
@@ -313,6 +340,7 @@ function processPaddleEvent(
   db: Database,
   event: PaddleEvent,
   prices: { pricePro: string; priceTeam: string | null },
+  bindingSecret: string,
   log: FastifyBaseLogger
 ): void {
   db.exec("BEGIN IMMEDIATE");
@@ -325,7 +353,7 @@ function processPaddleEvent(
 
     const now = new Date();
     recordBillingEvent(db, event.id, event.type, now.toISOString());
-    applyPaddleEvent(db, event, prices, log);
+    applyPaddleEvent(db, event, prices, bindingSecret, log);
     pruneBillingEvents(db, new Date(now.getTime() - EVENT_RETENTION_MS).toISOString());
     db.exec("COMMIT");
   } catch (error) {
@@ -341,9 +369,12 @@ export async function registerBillingRoutes(
     paddle: PaddleConfig | null;
     fetchImpl: FetchLike;
     pricing: PlanPrices;
+    /** Clé de signature des rattachements utilisateur Paddle (dérivée du secret de session). */
+    bindingSecret: string;
   }
 ): Promise<void> {
   const paddle = options.paddle;
+  const bindingSecret = options.bindingSecret;
   const authenticate = createAuthenticate(db);
   const billingEnabled = paddle !== null;
   const teamPlanAvailable = paddle !== null && paddle.priceTeam !== null;
@@ -419,12 +450,16 @@ export async function registerBillingRoutes(
       const userId = getAuthUser(request).sub;
       const record = getSubscription(db, userId);
 
-      if (record?.plan === "pro" || record?.plan === "team") {
+      if (
+        record?.plan === "pro" ||
+        record?.plan === "team" ||
+        (record?.subscriptionStatus != null && record.subscriptionStatus !== "canceled")
+      ) {
         return reply.code(409).send({
           error: {
             code: "ALREADY_SUBSCRIBED",
             message:
-              "Une offre payante est déjà active sur ce compte. Gérez votre abonnement depuis le portail."
+              "Un abonnement est déjà en cours sur ce compte. Gérez-le depuis le portail."
           }
         });
       }
@@ -434,7 +469,8 @@ export async function registerBillingRoutes(
           userId,
           billingCustomerId: record?.billingCustomerId ?? null,
           plan: requestedPlan,
-          priceId
+          priceId,
+          userBinding: createPaddleUserBinding(bindingSecret, userId)
         });
 
         return reply.send({ url });
@@ -543,7 +579,7 @@ export async function registerBillingRoutes(
           });
         }
 
-        processPaddleEvent(db, event, prices, request.log);
+        processPaddleEvent(db, event, prices, bindingSecret, request.log);
         return reply.send({ received: true });
       }
     );

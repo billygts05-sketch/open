@@ -17,6 +17,36 @@ const PORTAL_HOSTS = new Set([
 const CUSTOMER_ID_PATTERN = /^ctm_[a-z0-9]{8,64}$/;
 const SUBSCRIPTION_ID_PATTERN = /^sub_[a-z0-9]{8,64}$/;
 const TRANSACTION_ID_PATTERN = /^txn_[a-z0-9]{8,64}$/;
+const USER_BINDING_CONTEXT = "bugclear:paddle-user-binding:v1:";
+
+/**
+ * Lie un compte BugClear à une souscription Paddle via `custom_data`.
+ * Le jeton client Paddle.js étant public, `custom_data` peut être choisi par le
+ * payeur lors d'un checkout ouvert directement : cette signature HMAC empêche
+ * d'associer un abonnement au compte d'un autre utilisateur. Le plan accordé ne
+ * dépend jamais de `custom_data` mais uniquement des prix Paddle souscrits.
+ */
+export function createPaddleUserBinding(secret: string, userId: string): string {
+  return createHmac("sha256", secret)
+    .update(USER_BINDING_CONTEXT)
+    .update(userId, "utf8")
+    .digest("base64url");
+}
+
+export function verifyPaddleUserBinding(
+  secret: string,
+  userId: string,
+  value: unknown
+): boolean {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(value)) {
+    return false;
+  }
+
+  const expected = Buffer.from(createPaddleUserBinding(secret, userId), "utf8");
+  const candidate = Buffer.from(value, "utf8");
+
+  return candidate.length === expected.length && timingSafeEqual(candidate, expected);
+}
 
 function apiBase(paddle: PaddleConfig): string {
   return paddle.environment === "sandbox"
@@ -111,11 +141,12 @@ export async function createCheckoutSession(
     billingCustomerId: string | null;
     plan: "pro" | "team";
     priceId: string;
+    userBinding: string;
   }
 ): Promise<string> {
   const body: Record<string, unknown> = {
     items: [{ price_id: input.priceId, quantity: 1 }],
-    custom_data: { userId: input.userId, plan: input.plan }
+    custom_data: { userId: input.userId, plan: input.plan, binding: input.userBinding }
   };
 
   if (input.billingCustomerId !== null) {

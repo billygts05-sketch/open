@@ -358,13 +358,13 @@ Catalogue des offres construit par `buildPlanCatalog` (source unique des limites
 
 Corps optionnel : `{ "plan": "pro" | "team" }` (Pro par défaut ; `400 VALIDATION_ERROR` si forme ou offre invalide).
 
-- `200 { "url": "<origine>/?_ptxn=txn_…" }` : lien de paiement sur notre propre origine. L'API crée une transaction Paddle (`POST https://api.paddle.com/transactions` avec `items`, `custom_data` et `customer_id` si connu ; `checkout.url` n'est pas envoyé : Paddle utilise le lien de paiement par défaut configuré via `PATCH /settings/checkout-url`, ce qui évite le refus d'un domaine non approuvé), puis vérifie que l'URL de checkout renvoyée par Paddle conserve exactement notre origine et le `_ptxn` de la transaction créée. L'interface revalide cette URL (origine exacte, `_ptxn` unique, aucun autre paramètre) puis charge Paddle.js qui ouvre l'overlay.
+- `200 { "url": "<origine>/?_ptxn=txn_…" }` : lien de paiement sur notre propre origine. L'API crée une transaction Paddle (`POST https://api.paddle.com/transactions` avec `items`, `custom_data: { userId, plan, binding }` et `customer_id` si connu ; `checkout.url` n'est pas envoyé : Paddle utilise le lien de paiement par défaut configuré via `PATCH /settings/checkout-url`, ce qui évite le refus d'un domaine non approuvé), puis vérifie que l'URL de checkout renvoyée par Paddle conserve exactement notre origine et le `_ptxn` de la transaction créée. L'interface revalide cette URL (origine exacte, `_ptxn` unique, aucun autre paramètre) puis charge Paddle.js qui ouvre l'overlay.
 - `409 PLAN_UNAVAILABLE` : offre Team sans prix Paddle configuré.
-- `409 ALREADY_SUBSCRIBED` : une offre payante (Pro ou Team) est déjà active (passer par le portail).
+- `409 ALREADY_SUBSCRIBED` : une offre payante (Pro ou Team) est déjà active, ou un abonnement non résilié (`past_due`, `paused`, etc.) reste à régler via le portail.
 - `502 PAYMENT_UNAVAILABLE` : échec Paddle ou URL de retour non conforme.
 - `503 BILLING_DISABLED` : facturation non configurée.
 
-Données transmises à Paddle : `custom_data: { userId, plan }` et `customer_id` si un client Paddle est déjà associé au compte. Après paiement, Paddle redirige vers `<origine>/?billing=success`.
+Données transmises à Paddle : `custom_data: { userId, plan, binding }` (`binding` = HMAC-SHA256 du `userId` émis par le serveur, non falsifiable ; `custom_data.plan` n'est qu'informatif) et `customer_id` si un client Paddle est déjà associé au compte. Après paiement, Paddle redirige vers `<origine>/?billing=success`.
 
 ### `POST /api/v1/billing/portal` — authentifié + CSRF (10/min)
 
@@ -374,7 +374,7 @@ Données transmises à Paddle : `custom_data: { userId, plan }` et `customer_id`
 
 - Sans JWT ni CSRF ; authentifié par l'en-tête `Paddle-Signature: ts=<unix>;h1=<hex>` (HMAC-SHA256 sur `${ts}:${corps brut}`, tolérance 300 s, comparaison à temps constant, plusieurs `h1` acceptés pour la rotation). Signature absente, horodatage hors fenêtre ou contenu altéré : `400 INVALID_SIGNATURE`.
 - Événements gérés : `subscription.created`, `subscription.activated`, `subscription.updated`, `subscription.canceled`, `subscription.past_due`, `subscription.paused`, `subscription.resumed`, `subscription.trialing`. Les autres événements (`transaction.*`, etc.) sont acquittés sans effet.
-- Le compte est retrouvé via `data.custom_data.userId`, puis `data.customer_id` ; l'offre payante (`custom_data.plan` ou prix `items[].price.id` comparés à `PADDLE_PRICE_PRO`/`PADDLE_PRICE_TEAM`, Pro par défaut) n'est appliquée que si le statut est `active` ou `trialing` ; retour en Free sinon. La fin de période provient de `current_billing_period.ends_at`. Les événements plus anciens (`occurred_at`) que le dernier événement d'abonnement appliqué sont ignorés.
+- Le compte est retrouvé par `data.custom_data.userId` seulement si le `binding` HMAC émis par l'API lors du checkout est valide (protection contre un `custom_data` forgé via le jeton public Paddle.js), sinon par `data.customer_id` déjà associé ; un changement de client Paddle ou un conflit de rattachement est ignoré. L'offre payante (`items[].price.id` comparés à `PADDLE_PRICE_PRO`/`PADDLE_PRICE_TEAM` ; `custom_data.plan` est ignoré) n'est appliquée que si le statut est `active` ou `trialing` ; retour en Free sinon. La fin de période provient de `current_billing_period.ends_at`. Les événements plus anciens (`occurred_at`) que le dernier événement d'abonnement appliqué sont ignorés.
 - Idempotence par `event_id` (`evt_…` validé) dans `billing_webhook_events` ; enregistrement de l'événement et application dans une même transaction SQLite (échec = rollback, Paddle peut réessayer) ; historique purgé au-delà de 30 jours.
 - `200 { "received": true }` pour un événement traité, déjà traité ou non géré ; `400 INVALID_EVENT` si le JSON ne respecte pas le format attendu ; `503 BILLING_DISABLED` si Paddle n'est pas configuré.
 

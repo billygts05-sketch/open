@@ -905,6 +905,34 @@ test("suppression d'un compte avec abonnement payant : résiliation Paddle oblig
     assert.equal(deletedSecond.statusCode, 204);
     assert.equal(mock.requests.length, 1);
 
+    // Un abonnement Paddle encore non résilié (past_due, offre locale Free) est
+    // également résilié avant la suppression, pour éviter tout prélèvement ultérieur.
+    const third = await register(paddleApp, "paid-third@example.com");
+    withDb(dbPath2, (db) => {
+      db.prepare(
+        "INSERT INTO subscriptions (user_id, plan, billing_customer_id, billing_subscription_id, subscription_status, updated_at) VALUES (?, 'free', 'ctm_paidthird00001', 'sub_paidthirdpastdue1', 'past_due', ?)"
+      ).run(third.id, now);
+    });
+    mock.reset(
+      () =>
+        new Response(
+          JSON.stringify({ data: { id: "sub_paidthirdpastdue1", status: "canceled" } }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        )
+    );
+    const deletedThird = await paddleApp.inject({
+      method: "DELETE",
+      url: "/api/v1/auth/account",
+      headers: third.headers,
+      payload: { password: TEST_PASSWORD }
+    });
+    assert.equal(deletedThird.statusCode, 204);
+    assert.equal(mock.requests.length, 1);
+    assert.equal(
+      mock.requests[0]?.url,
+      "https://sandbox-api.paddle.com/subscriptions/sub_paidthirdpastdue1/cancel"
+    );
+
     withDb(dbPath2, (db) => {
       const remaining = db.prepare("SELECT COUNT(*) AS total FROM users").get() as {
         total: number;

@@ -436,9 +436,15 @@ export function registerAuthRoutes(
 
       const subscription = getSubscription(db, userId);
 
-      // Un abonnement payant doit être résilié avant la suppression : on refuse
-      // la suppression si la résiliation Paddle s'avère impossible.
-      if (subscription && subscription.plan !== "free") {
+      // Une offre payante active, ou tout abonnement Paddle encore non résilié
+      // (past_due, paused, etc. même si l'offre locale est retombée en Free), doit
+      // être résilié avant la suppression : on refuse si la résiliation s'avère impossible.
+      const hasSubscriptionToCancel =
+        subscription !== null &&
+        subscription.subscriptionStatus !== "canceled" &&
+        (subscription.plan !== "free" || subscription.billingSubscriptionId !== null);
+
+      if (hasSubscriptionToCancel) {
         if (!options.paddle || !subscription.billingSubscriptionId) {
           return reply.code(409).send({
             error: {

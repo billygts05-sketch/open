@@ -187,7 +187,8 @@ export async function buildApp(config: AppConfig, deps: AppDependencies = {}) {
   await registerBillingRoutes(app, db, {
     paddle: config.paddle ?? null,
     fetchImpl,
-    pricing: config.pricing
+    pricing: config.pricing,
+    bindingSecret: config.jwtSecret
   });
 
   return app;
