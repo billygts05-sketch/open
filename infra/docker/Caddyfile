@@ -19,9 +19,10 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		# Aucun script inline ; 'unsafe-inline' limité aux attributs style (barre de qualité).
-		# Paddle.js n'est chargé que depuis cdn.paddle.com ; l'overlay de paiement et ses
-		# appels éventuels sont limités aux sous-domaines paddle.com.
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.paddle.com; font-src 'self' https://*.paddle.com; connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# Paddle.js n'est chargé que depuis cdn.paddle.com ; les styles de l'overlay
+		# (sandbox-cdn.paddle.com / cdn.paddle.com), l'iframe de paiement et ses appels
+		# éventuels sont limités aux sous-domaines paddle.com.
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.paddle.com; style-src 'self' 'unsafe-inline' https://*.paddle.com; img-src 'self' data: https://*.paddle.com; font-src 'self' https://*.paddle.com; connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		Cache-Control "no-cache"
 	}
 }

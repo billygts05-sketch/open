@@ -33,10 +33,6 @@ function authHeaders(paddle: PaddleConfig): Record<string, string> {
   };
 }
 
-function checkoutPageUrl(webOrigin: string): string {
-  return `${new URL(webOrigin).origin}/`;
-}
-
 /**
  * Le lien de paiement renvoyé par Paddle doit pointer vers la page de notre
  * propre application (origine configurée) et porter le `_ptxn` de la transaction
@@ -103,6 +99,8 @@ function parsePortalUrl(value: unknown): string | null {
 /**
  * Crée une transaction Paddle (paiement automatique) puis renvoie son lien de
  * paiement, hébergé sur la page de notre application qui charge Paddle.js.
+ * Le lien par défaut est configuré côté Paddle (`PATCH /settings/checkout-url`) :
+ * ne pas envoyer `checkout.url` ici, Paddle refuserait un domaine non approuvé.
  * `custom_data` est recopié sur l'abonnement créé et sert au webhook.
  */
 export async function createCheckoutSession(
@@ -117,8 +115,7 @@ export async function createCheckoutSession(
 ): Promise<string> {
   const body: Record<string, unknown> = {
     items: [{ price_id: input.priceId, quantity: 1 }],
-    custom_data: { userId: input.userId, plan: input.plan },
-    checkout: { url: checkoutPageUrl(paddle.webOrigin) }
+    custom_data: { userId: input.userId, plan: input.plan }
   };
 
   if (input.billingCustomerId !== null) {

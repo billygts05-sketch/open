@@ -358,7 +358,7 @@ Catalogue des offres construit par `buildPlanCatalog` (source unique des limites
 
 Corps optionnel : `{ "plan": "pro" | "team" }` (Pro par défaut ; `400 VALIDATION_ERROR` si forme ou offre invalide).
 
-- `200 { "url": "<origine>/?_ptxn=txn_…" }` : lien de paiement sur notre propre origine. L'API crée une transaction Paddle (`POST https://api.paddle.com/transactions` avec `items`, `custom_data`, `customer_id` si connu et `checkout.url = <origine>/`), puis vérifie que l'URL de checkout renvoyée par Paddle conserve exactement notre origine et le `_ptxn` de la transaction créée. L'interface revalide cette URL (origine exacte, `_ptxn` unique, aucun autre paramètre) puis charge Paddle.js qui ouvre l'overlay.
+- `200 { "url": "<origine>/?_ptxn=txn_…" }` : lien de paiement sur notre propre origine. L'API crée une transaction Paddle (`POST https://api.paddle.com/transactions` avec `items`, `custom_data` et `customer_id` si connu ; `checkout.url` n'est pas envoyé : Paddle utilise le lien de paiement par défaut configuré via `PATCH /settings/checkout-url`, ce qui évite le refus d'un domaine non approuvé), puis vérifie que l'URL de checkout renvoyée par Paddle conserve exactement notre origine et le `_ptxn` de la transaction créée. L'interface revalide cette URL (origine exacte, `_ptxn` unique, aucun autre paramètre) puis charge Paddle.js qui ouvre l'overlay.
 - `409 PLAN_UNAVAILABLE` : offre Team sans prix Paddle configuré.
 - `409 ALREADY_SUBSCRIBED` : une offre payante (Pro ou Team) est déjà active (passer par le portail).
 - `502 PAYMENT_UNAVAILABLE` : échec Paddle ou URL de retour non conforme.

@@ -289,12 +289,14 @@ test("paywall Pro sur les exports et facturation Paddle", async (t) => {
     const body = JSON.parse(call.body) as {
       items: Array<{ price_id: string; quantity: number }>;
       custom_data: { userId: string; plan: string };
-      checkout: { url: string };
+      checkout?: { url: string };
       customer_id?: string;
     };
     assert.deepEqual(body.items, [{ price_id: PADDLE_PRICE, quantity: 1 }]);
     assert.deepEqual(body.custom_data, { userId: userA.id, plan: "pro" });
-    assert.deepEqual(body.checkout, { url: `${WEB_ORIGIN}/` });
+    // Le lien de paiement vient du défaut configuré côté Paddle (`/settings/checkout-url`) :
+    // envoyer `checkout.url` échoue si le domaine de l'application n'est pas approuvé.
+    assert.equal("checkout" in body, false);
     assert.equal("customer_id" in body, false);
     assert.equal(call.body.includes(PADDLE_WEBHOOK_SECRET), false);
 
