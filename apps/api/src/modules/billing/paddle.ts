@@ -63,11 +63,6 @@ function authHeaders(paddle: PaddleConfig): Record<string, string> {
   };
 }
 
-/**
- * Le lien de paiement renvoyé par Paddle doit pointer vers la page de notre
- * propre application (origine configurée) et porter le `_ptxn` de la transaction
- * créée. Tout autre hôte est refusé pour empêcher une redirection détournée.
- */
 function parseCheckoutUrl(
   value: unknown,
   webOrigin: string,
@@ -126,13 +121,7 @@ function parsePortalUrl(value: unknown): string | null {
   }
 }
 
-/**
- * Crée une transaction Paddle (paiement automatique) puis renvoie son lien de
- * paiement, hébergé sur la page de notre application qui charge Paddle.js.
- * Le lien par défaut est configuré côté Paddle (`PATCH /settings/checkout-url`) :
- * ne pas envoyer `checkout.url` ici, Paddle refuserait un domaine non approuvé.
- * `custom_data` est recopié sur l'abonnement créé et sert au webhook.
- */
+// Ne pas envoyer `checkout.url` : Paddle le refuse pour un domaine non approuvé.
 export async function createCheckoutSession(
   fetchImpl: FetchLike,
   paddle: PaddleConfig,
@@ -239,7 +228,6 @@ export async function cancelPaddleSubscription(
   }
 }
 
-/** Crée une session du portail client Paddle et renvoie son URL temporaire. */
 export async function createPortalSession(
   fetchImpl: FetchLike,
   paddle: PaddleConfig,
@@ -272,12 +260,6 @@ export async function createPortalSession(
   return url;
 }
 
-/**
- * Vérifie l'en-tête `Paddle-Signature` (`ts=<unix>;h1=<hex>[;h1=...]`) :
- * HMAC-SHA256 sur `${ts}:${corps brut}`, horodatage récent (anti-rejeu),
- * comparaison à temps constant. Plusieurs signatures `h1` sont acceptées
- * (rotation de secret côté Paddle).
- */
 export function verifyPaddleSignature(
   payload: Buffer,
   header: string | undefined,

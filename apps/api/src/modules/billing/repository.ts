@@ -107,10 +107,6 @@ export function pruneBillingEvents(db: Database, cutoffIso: string): void {
   db.prepare("DELETE FROM billing_webhook_events WHERE processed_at < ?").run(cutoffIso);
 }
 
-/**
- * Enregistre l'état d'abonnement issu d'un webhook Paddle vérifié. Les champs
- * absents de l'événement conservent leur valeur précédente (jamais écrasés par null).
- */
 export function upsertSubscription(db: Database, input: SubscriptionUpsert): void {
   const now = new Date().toISOString();
 

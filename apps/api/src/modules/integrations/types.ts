@@ -21,9 +21,7 @@ export interface ExportContext {
 
 export interface IntegrationProviderModule {
   provider: IntegrationProvider;
-  /** Schema JSON strict du corps de PUT /api/v1/integrations/:provider. */
   bodySchema: Record<string, unknown>;
-  /** Valide/normalise l'entrée et sépare la configuration publique du secret. */
   prepare(input: Record<string, unknown>): {
     config: Record<string, unknown>;
     secret: Record<string, unknown>;
@@ -31,7 +29,6 @@ export interface IntegrationProviderModule {
   send(context: ExportContext): Promise<ExportResult>;
 }
 
-/** Erreur de saisie côté client (message sûr à renvoyer en 400). */
 export class IntegrationInputError extends Error {
   constructor(message: string) {
     super(message);
@@ -39,7 +36,6 @@ export class IntegrationInputError extends Error {
   }
 }
 
-/** Configuration stockée incohérente : il faut reconfigurer l'intégration. */
 export class IntegrationConfigError extends Error {
   constructor() {
     super("Configuration d'intégration invalide.");

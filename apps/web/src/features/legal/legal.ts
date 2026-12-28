@@ -50,9 +50,7 @@ export const LEGAL_INFO = {
   hostPhone: HOST_PHONE,
   mediatorName: MEDIATOR_NAME,
   mediatorUrl: MEDIATOR_URL,
-  /** Email de contact utilisable dans un lien mailto (null si non configuré). */
   contactMailto: !isPlaceholder(CONTACT_EMAIL) && EMAIL_PATTERN.test(CONTACT_EMAIL) ? CONTACT_EMAIL : null,
-  /** URL de médiation utilisable dans un lien (null si non configurée). */
   mediatorHref: !isPlaceholder(MEDIATOR_URL) && /^https:\/\//.test(MEDIATOR_URL) ? MEDIATOR_URL : null
 } as const;
 

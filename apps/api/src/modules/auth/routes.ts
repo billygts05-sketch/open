@@ -267,7 +267,6 @@ export function registerAuthRoutes(
         db.exec("BEGIN IMMEDIATE");
 
         try {
-          // Un seul lien actif par compte : les demandes précédentes sont invalidées.
           db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").run(user.id);
           db.prepare("DELETE FROM password_reset_tokens WHERE expires_at < ?").run(createdAt);
           db.prepare(
@@ -436,9 +435,7 @@ export function registerAuthRoutes(
 
       const subscription = getSubscription(db, userId);
 
-      // Une offre payante active, ou tout abonnement Paddle encore non résilié
-      // (past_due, paused, etc. même si l'offre locale est retombée en Free), doit
-      // être résilié avant la suppression : on refuse si la résiliation s'avère impossible.
+      // Résilier tout abonnement Paddle non résilié (past_due, paused, etc. inclus) avant suppression.
       const hasSubscriptionToCancel =
         subscription !== null &&
         subscription.subscriptionStatus !== "canceled" &&

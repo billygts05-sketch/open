@@ -117,7 +117,6 @@ export interface PlanLimits {
 export interface PlanCatalogEntry {
   id: Plan;
   name: string;
-  /** Prix mensuel forfaitaire par compte en centimes d'euro, hors taxes. */
   priceCents: number;
   limits: PlanLimits;
   purchasable: boolean;
@@ -167,7 +166,6 @@ function readCsrfToken(): string | null {
       }
     }
   } catch {
-    // document.cookie peut être indisponible : la requête sera rejetée côté serveur.
   }
 
   return null;

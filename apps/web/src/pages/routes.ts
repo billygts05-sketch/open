@@ -27,14 +27,6 @@ function isRootPath(pathname: string): boolean {
   return pathname === "/" || pathname === "/index.html";
 }
 
-/**
- * Lit la route de l'application :
- * - chemin inconnu (`/exemple`) -> page 404 ;
- * - fragment vide ou `#/` -> accueil (générateur) ;
- * - fragment public connu (`#/tarifs`, `#/cgu`, ...) -> page publique ;
- * - `#/acces-refuse` -> page 403 ;
- * - tout autre fragment -> page 404.
- */
 export function readRoute(
   hash: string = window.location.hash,
   pathname: string = window.location.pathname

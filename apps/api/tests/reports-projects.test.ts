@@ -292,7 +292,6 @@ test("rapports rattachés à un projet d'équipe", async (t) => {
     });
     assert.equal(empty.statusCode, 400);
 
-    // Le rattachement à un projet n'est pas modifiable via PATCH.
     const forbidden = await app.inject({
       method: "PATCH",
       url: `/api/v1/reports/${projectReportId}`,

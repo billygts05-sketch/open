@@ -1,11 +1,4 @@
-/**
- * Intégration Paddle.js côté navigateur.
- *
- * Le jeton client (`test_…` ou `live_…`) est public par conception et fourni par le
- * catalogue des offres ; la clé API Paddle (`pdl_…`) reste exclusivement côté serveur.
- * Paddle.js n'est chargé depuis le CDN officiel qu'au retour d'un paiement (`_ptxn`).
- */
-
+// Jeton client Paddle.js public ; la clé API Paddle (pdl_…) reste exclusivement côté serveur.
 export const PADDLE_SCRIPT_URL = "https://cdn.paddle.com/paddle/v2/paddle.js";
 export const PADDLE_TRANSACTION_PATTERN = /^txn_[a-z0-9]{8,64}$/;
 const PADDLE_CLIENT_TOKEN_PATTERN = /^(test|live)_[A-Za-z0-9_]{8,200}$/;
@@ -46,10 +39,6 @@ export function isValidPaddleClientToken(value: unknown): value is string {
   return typeof value === "string" && PADDLE_CLIENT_TOKEN_PATTERN.test(value);
 }
 
-/**
- * Vérifie que l'URL de paiement renvoyée par l'API reste sur notre propre origine,
- * ne contient qu'un seul `_ptxn` valide et aucun autre paramètre.
- */
 export function isTrustedPaddleCheckoutUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -80,7 +69,6 @@ export function isTrustedPaddleCheckoutUrl(value: string): boolean {
   }
 }
 
-/** Le portail client Paddle (live ou sandbox) est le seul hôte de redirection accepté. */
 export function isTrustedPaddlePortalUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -162,11 +150,6 @@ function loadPaddle(): Promise<PaddleApi> {
   return loadPromise;
 }
 
-/**
- * Charge Paddle.js, sélectionne l'environnement sandbox pour un jeton `test_…` puis
- * initialise le paiement. Lorsque l'URL porte `_ptxn`, Paddle.js ouvre automatiquement
- * le checkout (overlay) de la transaction correspondante.
- */
 export async function initializePaddleCheckout(options: {
   token: string;
   successUrl: string;

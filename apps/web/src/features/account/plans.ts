@@ -1,6 +1,5 @@
 import type { Plan, PlanLimits } from "../../services/api/client";
 
-/** Formate un prix mensuel en centimes d'euro au format français (« 9 € », « 9,90 € »). */
 export function formatPlanPrice(priceCents: number): string {
   const euros = priceCents / 100;
   const amount = Number.isInteger(euros) ? String(euros) : euros.toFixed(2).replace(".", ",");
@@ -14,7 +13,6 @@ export const PLAN_DESCRIPTIONS: Record<Plan, string> = {
   team: "Pour les équipes qui centralisent leurs rapports sans limite."
 };
 
-/** Points clés d'une offre, dérivés des limites réelles renvoyées par l'API. */
 export function planHighlights(plan: Plan, limits: PlanLimits): string[] {
   if (plan === "free") {
     return [

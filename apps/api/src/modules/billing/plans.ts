@@ -4,11 +4,8 @@ import type { Database } from "../../database/db.js";
 import { getUserPlan, type Plan } from "./repository.js";
 
 export interface PlanLimits {
-  /** Nombre maximal de rapports possédés (null = illimité). */
   reports: number | null;
-  /** Nombre maximal d'équipes administrées (null = illimité). */
   teams: number | null;
-  /** Nombre maximal de membres par équipe (null = illimité). */
   teamMembers: number | null;
 }
 
@@ -27,14 +24,11 @@ export const PLAN_LABELS: Record<Plan, string> = {
 export interface PlanCatalogEntry {
   id: Plan;
   name: string;
-  /** Prix mensuel forfaitaire par compte en centimes d'euro, hors taxes. */
   priceCents: number;
   limits: PlanLimits;
-  /** Achat en ligne possible sur ce serveur (paiement configuré). */
   purchasable: boolean;
 }
 
-/** Catalogue public des offres : source unique pour le panneau « Offre » et la page tarifs. */
 export function buildPlanCatalog(options: {
   pricing: PlanPrices;
   billingEnabled: boolean;

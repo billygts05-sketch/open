@@ -46,10 +46,6 @@ type PaidPlan = "pro" | "team";
 
 const checkoutBodyKeys = new Set(["plan"]);
 
-/**
- * Corps de `POST /api/v1/billing/checkout` : absent ou `{}` = offre Pro,
- * `{ "plan": "pro" | "team" }` sinon. Toute autre forme est refusée.
- */
 function parseCheckoutBody(body: unknown): { valid: true; plan: PaidPlan } | { valid: false } {
   if (body === undefined || body === null) {
     return { valid: true, plan: "pro" };
@@ -79,7 +75,6 @@ interface RawBodyRequest {
 interface PaddleEvent {
   id: string;
   type: string;
-  /** Horodatage de l'événement (`occurred_at`) en millisecondes, pour l'anti-désordre. */
   occurredAt: number;
   data: Record<string, unknown>;
 }
@@ -248,7 +243,6 @@ function resolveEventUserId(
 
     const existing = getSubscription(db, claimedUserId);
 
-    // Un même compte ne peut pas être rattaché à deux clients Paddle différents.
     if (
       existing?.billingCustomerId &&
       customerId &&
@@ -264,7 +258,6 @@ function resolveEventUserId(
     return claimedUserId;
   }
 
-  // Renouvellements et cycles suivants : le client Paddle déjà enregistré fait foi.
   return mappedUserId;
 }
 
@@ -285,17 +278,13 @@ function applySubscriptionEvent(
 
   const existing = getSubscription(db, userId);
 
-  // Protection contre les événements livrés dans le désordre (occurred_at croissant).
   if (existing && event.occurredAt < existing.lastEventAt) {
     return;
   }
 
   const status =
     readStatus(data.status) ?? (event.type === "subscription.canceled" ? "canceled" : null);
-  // L'offre payante vient uniquement des prix Paddle réellement souscrits
-  // (`items[].price.id`). `custom_data.plan` est choisi côté checkout public et
-  // n'est jamais une source d'autorisation. Sans prix reconnu, on conserve
-  // l'offre payante existante (événements partiels) sans jamais surclasser.
+  // L'offre dépend uniquement des prix Paddle souscrits ; `custom_data.plan` est contrôlable côté client.
   const pricedPlan = readItemsPlan(data, prices);
   const paidPlan =
     pricedPlan ?? (existing && existing.plan !== "free" ? existing.plan : null);
@@ -328,14 +317,8 @@ function applyPaddleEvent(
   if (PADDLE_SUBSCRIPTION_EVENTS.has(event.type)) {
     applySubscriptionEvent(db, event, prices, bindingSecret, log);
   }
-  // Événement non géré (transaction.*, etc.) : accusé de réception sans traitement.
 }
 
-/**
- * Traite un événement Paddle une seule fois (idempotence par `event_id`) dans
- * une transaction : si le traitement échoue, l'identifiant n'est pas enregistré
- * et Paddle pourra réessayer.
- */
 function processPaddleEvent(
   db: Database,
   event: PaddleEvent,

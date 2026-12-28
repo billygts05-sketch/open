@@ -210,7 +210,6 @@ function migrateSubscriptions(db: Database): void {
         try {
           db.exec("ROLLBACK");
         } catch {
-          // La transaction a déjà pu être annulée par SQLite.
         }
         throw error;
       } finally {

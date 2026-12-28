@@ -4,7 +4,6 @@ import { ApiError, deleteAccount, exportAccountData } from "../../services/api/c
 
 interface AccountDataPanelProps {
   email: string;
-  /** Appelé une fois le compte supprimé côté serveur. */
   onAccountDeleted: () => void;
   onSessionExpired: () => void;
 }

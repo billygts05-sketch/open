@@ -31,7 +31,6 @@ const reportProperties = {
   impact: { type: "string", maxLength: 500 }
 } as const;
 
-// Le projet est optionnel à la création (null ou absent = rapport personnel).
 const projectIdProperty = {
   anyOf: [
     { type: "string", minLength: 1, maxLength: 64 },
@@ -127,8 +126,7 @@ function sendOwnerOnly(reply: FastifyReply, action: string): void {
   });
 }
 
-// Avant la coercition Ajv (qui transforme "" en null), on refuse toute valeur
-// de projectId qui n'est ni absente, ni null, ni une chaîne non vide.
+// Avant la coercition Ajv (qui transforme "" en null), refuser toute valeur invalide.
 async function preValidateProjectId(
   request: { body: unknown },
   reply: FastifyReply
@@ -221,7 +219,6 @@ export function registerReportRoutes(app: FastifyInstance, db: Database): void {
     async (request, reply) => {
       const userId = getAuthUser(request).sub;
       const { id } = request.params as { id: string };
-      // Propriétaire ou membre de l'équipe du projet auquel le rapport est rattaché.
       const report = getReportForViewer(db, userId, id);
 
       if (!report) {

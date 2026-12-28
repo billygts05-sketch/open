@@ -131,7 +131,6 @@ function stripCheckoutParam(): void {
   );
 }
 
-/** Transaction Paddle portée par le lien de paiement (`?_ptxn=txn_…`), si présente. */
 function readPaddleTransaction(): string | null {
   const transactions = new URLSearchParams(window.location.search).getAll("_ptxn");
 
@@ -218,7 +217,6 @@ export default function App() {
 
   function expireSession() {
     clearAccountState();
-    // Le panneau de connexion se rouvre pour permettre de se reconnecter immédiatement.
     setAccountOpen(true);
     showStatus("Session expirée. Reconnectez-vous pour retrouver vos rapports.", true);
   }
@@ -246,7 +244,6 @@ export default function App() {
   }, [route]);
 
   useEffect(() => {
-    // Titre et indexation : les pages d'erreur ne doivent pas être indexées.
     const titles: Record<AppRoute["kind"], string> = {
       home: "BugClear - Rapports de bugs clairs",
       public: "BugClear - Rapports de bugs clairs",
@@ -271,8 +268,6 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Retour du lien de paiement Paddle (`?_ptxn=txn_…`) : on charge Paddle.js à la
-    // demande et on laisse l'overlay s'ouvrir pour la transaction créée par l'API.
     if (handledPaddleCheckout.current) {
       return;
     }
@@ -350,7 +345,6 @@ export default function App() {
   }, [catalog, catalogError]);
 
   useEffect(() => {
-    // Nettoie un paramètre `reset` invalide ou déjà consommé.
     const params = new URLSearchParams(window.location.search);
 
     if (params.has("reset") && resetToken === null) {
@@ -359,7 +353,6 @@ export default function App() {
   }, [resetToken]);
 
   useEffect(() => {
-    // Le cookie de session étant httpOnly, l'état est reconstruit auprès du serveur.
     let cancelled = false;
 
     fetchCurrentUser()
@@ -370,8 +363,6 @@ export default function App() {
       })
       .catch(() => {
         if (!cancelled && readPaddleTransaction() === null) {
-          // Aucune session active (401) ou serveur injoignable : on propose la connexion dès l'ouverture.
-          // Un paiement en cours (`_ptxn`) ne doit pas être masqué par le panneau de connexion.
           setAccountOpen(true);
         }
       })
@@ -614,7 +605,6 @@ export default function App() {
     try {
       await logoutAccount();
     } catch {
-      // La session est aussi vidée côté serveur par l'expiration ; l'interface est nettoyée.
     }
 
     clearAccountState();
@@ -640,7 +630,6 @@ export default function App() {
 
   function handleCloseAccount(): void {
     if (resetToken !== null) {
-      // Le jeton de réinitialisation ne doit pas rester dans l'URL une fois le panneau fermé.
       stripResetParam();
       setResetToken(null);
     }
@@ -650,7 +639,6 @@ export default function App() {
 
   function handleOpenAccount(): void {
     if (route.kind !== "home") {
-      // L'espace personnel vit sur la page du générateur.
       window.location.hash = "#/";
     }
 
@@ -844,7 +832,6 @@ export default function App() {
         onResetComplete={handleResetComplete}
       />
     ) : null;
-  // Sur les pages publiques (tarifs, pages légales), le panneau n'apparaît que pour un lien de réinitialisation.
   const accountVisible =
     accountPanel !== null && (route.kind === "home" || resetToken !== null);
 

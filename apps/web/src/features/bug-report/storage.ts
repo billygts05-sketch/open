@@ -95,6 +95,5 @@ export function clearDraft(): void {
   try {
     storage.removeItem(KEY);
   } catch {
-    // Storage unavailable; nothing to clear.
   }
 }

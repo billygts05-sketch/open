@@ -23,9 +23,7 @@ export interface LogStream {
 }
 
 export interface AppDependencies {
-  /** Remplaçable dans les tests pour simuler les services externes. */
   fetchImpl?: FetchLike;
-  /** Flux de journaux personnalisé (tests anti-fuite). */
   logStream?: LogStream;
 }
 
@@ -155,7 +153,6 @@ export async function buildApp(config: AppConfig, deps: AppDependencies = {}) {
     });
   });
 
-  // Sonde de supervision : vérifie aussi l'accès à la base (503 si la base est indisponible).
   app.get("/health", async (request, reply) => {
     try {
       db.prepare("SELECT 1 AS ok").get();

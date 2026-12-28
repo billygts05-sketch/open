@@ -23,10 +23,6 @@ function normalizeSteps(value: string): string {
     .join("\n");
 }
 
-/**
- * Même structure Markdown que l'aperçu du web, générée côté serveur pour les
- * exports externes (le contenu ne vient jamais de HTML).
- */
 export function buildReportMarkdown(report: Report): string {
   return [
     `## ${valueOr(report.title, "[Titre du bug]")}`,

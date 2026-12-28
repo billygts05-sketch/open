@@ -25,7 +25,6 @@ function parseConfig(value: string): Record<string, unknown> | null {
       return parsed as Record<string, unknown>;
     }
   } catch {
-    // Configuration illisible : traitée comme absente.
   }
 
   return null;

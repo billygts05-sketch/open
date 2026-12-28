@@ -122,7 +122,6 @@ export function listReports(
   projectId?: string | null
 ): { reports: Report[]; total: number } {
   if (projectId) {
-    // L'accès au projet est vérifié par l'appelant avant cette requête.
     const projectRows = db
       .prepare(
         `SELECT * FROM reports

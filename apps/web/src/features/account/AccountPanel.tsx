@@ -12,9 +12,7 @@ export type AuthMode = "login" | "register";
 interface AccountPanelProps {
   onAuthenticate: (mode: AuthMode, email: string, password: string) => Promise<void>;
   onClose: () => void;
-  /** Jeton reçu par email (`?reset=...`) : ouvre directement le formulaire de nouveau mot de passe. */
   resetToken?: string | null;
-  /** Appelé après une réinitialisation réussie (le Parent retire le jeton de l'URL). */
   onResetComplete?: (message: string) => void;
 }
 
@@ -65,7 +63,6 @@ export function AccountPanel({
         }
       })
       .catch(() => {
-        // Options indisponibles : le lien reste proposé, le serveur tranchera à l'envoi.
       });
 
     return () => {

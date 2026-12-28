@@ -260,7 +260,6 @@ test("limites de l'offre Free : rapports, équipes administrées et membres", as
       /1 maximum/
     );
 
-    // Être simple membre d'une équipe ne consomme pas le quota d'équipes administrées.
     const memberTeam = await app.inject({
       method: "POST",
       url: "/api/v1/teams",
@@ -706,7 +705,6 @@ test("migration SQLite : colonnes génériques, offre Team et événements d'une
       db.close();
     }
 
-    // Une seconde ouverture reste idempotente.
     const reopened = openDatabase(dbPath);
     try {
       assert.equal(getUserPlan(reopened, "u1"), "team");

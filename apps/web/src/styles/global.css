@@ -1362,7 +1362,6 @@ textarea[aria-invalid="true"] {
   }
 }
 
-/* Pages d'erreur (403 / 404) */
 .status-page {
   display: flex;
   justify-content: center;

@@ -292,7 +292,6 @@ test("mot de passe oublié : email générique, jeton unique, sessions invalidé
       assert.equal(rows[0]?.token_hash.length, 64);
     });
 
-    // Une nouvelle demande invalide le lien précédent.
     mock.reset();
     const second = await app.inject({
       method: "POST",
@@ -364,7 +363,6 @@ test("mot de passe oublié : email générique, jeton unique, sessions invalidé
     });
     assert.equal(reuse.statusCode, 400);
 
-    // Ancien mot de passe refusé, nouveau accepté.
     const oldLogin = await app.inject({
       method: "POST",
       url: "/api/v1/auth/login",
@@ -462,7 +460,6 @@ test("mot de passe oublié avec Brevo : requête conforme", async () => {
     assert.deepEqual(payload.to, [{ email: "brevo-user@example.com" }]);
     assert.match(payload.textContent, /reset=[0-9a-f]{64}/);
 
-    // Email invalide : refusé avant tout envoi.
     mock.reset();
     const invalidEmail = await app.inject({
       method: "POST",
@@ -581,7 +578,6 @@ test("export des données et suppression du compte (RGPD)", async () => {
     });
     assert.equal(personalReport.statusCode, 201);
 
-    // Export : authentification requise.
     const anonymousExport = await app.inject({
       method: "GET",
       url: "/api/v1/auth/account/export"
@@ -657,7 +653,6 @@ test("export des données et suppression du compte (RGPD)", async () => {
     assert.equal(noCsrf.statusCode, 403);
     assert.equal((noCsrf.json() as { error: { code: string } }).error.code, "CSRF_INVALID");
 
-    // Mauvais mot de passe refusé, compte conservé.
     const wrongPassword = await app.inject({
       method: "DELETE",
       url: "/api/v1/auth/account",
