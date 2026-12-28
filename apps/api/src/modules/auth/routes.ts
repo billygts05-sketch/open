@@ -9,12 +9,13 @@ import {
 } from "../../common/auth.js";
 import type { EmailSender } from "../../common/email.js";
 import { ExternalServiceError, type FetchLike } from "../../common/http.js";
-import type { PaddleConfig } from "../../config/env.js";
+import type { GoogleAuthConfig, PaddleConfig } from "../../config/env.js";
 import type { Database } from "../../database/db.js";
 import { getSubscription } from "../billing/repository.js";
 import { cancelPaddleSubscription } from "../billing/paddle.js";
 import { buildAccountExport, deleteAccountData } from "./account.js";
-import { hashPassword, verifyPassword } from "./password.js";
+import { registerGoogleAuthRoutes } from "./google.js";
+import { hashPassword, hasPasswordCredential, verifyPassword } from "./password.js";
 
 interface UserRow {
   id: string;
@@ -30,6 +31,7 @@ export interface AuthRouteOptions extends SessionCookieOptions {
   /** Envoi d'emails transactionnels ; null = mot de passe oublié désactivé. */
   emailSender: EmailSender | null;
   paddle: PaddleConfig | null;
+  google: GoogleAuthConfig | null;
   fetchImpl: FetchLike;
 }
 
@@ -69,9 +71,9 @@ const resetPasswordBodySchema = {
 const deleteAccountBodySchema = {
   type: "object",
   additionalProperties: false,
-  required: ["password"],
   properties: {
-    password: { type: "string", minLength: 1, maxLength: 128 }
+    password: { type: "string", maxLength: 128 },
+    confirmation: { type: "string", maxLength: 20 }
   }
 } as const;
 
@@ -97,7 +99,8 @@ export function registerAuthRoutes(
 
   app.get("/api/v1/auth/options", async (_request, reply) => {
     return reply.send({
-      passwordResetEnabled: options.emailSender !== null
+      passwordResetEnabled: options.emailSender !== null,
+      googleEnabled: options.google !== null
     });
   });
 
@@ -145,7 +148,7 @@ export function registerAuthRoutes(
       setSessionCookies(reply, token, cookieOptions);
 
       return reply.code(201).send({
-        user: { id, email }
+        user: { id, email, hasPassword: true }
       });
     }
   );
@@ -168,7 +171,7 @@ export function registerAuthRoutes(
 
       const passwordMatches = await verifyPassword(
         body.password,
-        user?.password_hash ?? DUMMY_HASH
+        user && hasPasswordCredential(user.password_hash) ? user.password_hash : DUMMY_HASH
       );
 
       if (!user || !passwordMatches) {
@@ -188,7 +191,7 @@ export function registerAuthRoutes(
       setSessionCookies(reply, token, cookieOptions);
 
       return reply.send({
-        user: { id: user.id, email: user.email }
+        user: { id: user.id, email: user.email, hasPassword: true }
       });
     }
   );
@@ -205,8 +208,10 @@ export function registerAuthRoutes(
   app.get("/api/v1/auth/me", { preHandler: authenticate }, async (request, reply) => {
     const authUser = getAuthUser(request);
     const user = db
-      .prepare("SELECT id, email, created_at FROM users WHERE id = ?")
-      .get(authUser.sub) as { id: string; email: string; created_at: string } | undefined;
+      .prepare("SELECT id, email, password_hash, created_at FROM users WHERE id = ?")
+      .get(authUser.sub) as
+      | { id: string; email: string; password_hash: string; created_at: string }
+      | undefined;
 
     if (!user) {
       return reply.code(401).send({
@@ -221,7 +226,8 @@ export function registerAuthRoutes(
       user: {
         id: user.id,
         email: user.email,
-        createdAt: user.created_at
+        createdAt: user.created_at,
+        hasPassword: hasPasswordCredential(user.password_hash)
       }
     });
   });
@@ -416,20 +422,35 @@ export function registerAuthRoutes(
     },
     async (request, reply) => {
       const userId = getAuthUser(request).sub;
-      const body = request.body as { password: string };
+      const body = (request.body ?? {}) as { password?: string; confirmation?: string };
 
       const user = db
         .prepare("SELECT id, password_hash FROM users WHERE id = ?")
         .get(userId) as { id: string; password_hash: string } | undefined;
 
-      const passwordMatches = await verifyPassword(
-        body.password,
-        user?.password_hash ?? DUMMY_HASH
-      );
+      if (!user) {
+        return reply.code(401).send({
+          error: { code: "UNAUTHORIZED", message: "Authentification requise." }
+        });
+      }
 
-      if (!user || !passwordMatches) {
-        return reply.code(403).send({
-          error: { code: "INVALID_PASSWORD", message: "Mot de passe incorrect." }
+      if (hasPasswordCredential(user.password_hash)) {
+        const passwordMatches = await verifyPassword(
+          body.password ?? "",
+          user.password_hash
+        );
+
+        if (!passwordMatches) {
+          return reply.code(403).send({
+            error: { code: "INVALID_PASSWORD", message: "Mot de passe incorrect." }
+          });
+        }
+      } else if (body.confirmation !== "SUPPRIMER") {
+        return reply.code(400).send({
+          error: {
+            code: "CONFIRMATION_REQUIRED",
+            message: "Saisissez SUPPRIMER pour confirmer la suppression."
+          }
         });
       }
 
@@ -482,4 +503,14 @@ export function registerAuthRoutes(
       return reply.code(204).send();
     }
   );
+
+  if (options.google) {
+    registerGoogleAuthRoutes(app, db, {
+      secure: options.secure,
+      google: options.google,
+      webOrigin: options.webOrigin,
+      fetchImpl: options.fetchImpl,
+      signSession
+    });
+  }
 }

@@ -18,7 +18,8 @@ BugClear est un outil qui aide les équipes produit/ingénierie à transformer d
 - Compte optionnel pour enregistrer ses rapports en ligne, les recharger ou les supprimer.
 - Équipes et projets : rattacher un rapport à un projet d'équipe ; les membres le lisent, seul le propriétaire le modifie ou le supprime.
 - Mot de passe oublié par email (optionnel, activé quand un fournisseur Resend ou Brevo est configuré) et sessions invalidées après réinitialisation.
-- Données personnelles : export JSON du compte et suppression définitive (mot de passe demandé, abonnement payant résilié au préalable).
+- Connexion avec Google (optionnelle, activée quand `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` sont configurés) et bouton « Afficher / Masquer » sur les champs de mot de passe.
+- Données personnelles : export JSON du compte et suppression définitive (mot de passe ou confirmation explicite pour un compte Google, abonnement payant résilié au préalable).
 - Pages publiques : tarifs, mentions légales, CGU/CGV, confidentialité, cookies.
 - Pages d'erreur dédiées : 403 (accès refusé) et 404 (page introuvable), y compris pour les chemins inconnus (statut HTTP 404).
 

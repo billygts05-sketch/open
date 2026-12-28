@@ -12,6 +12,7 @@ export interface AccountUser {
   id: string;
   email: string;
   createdAt?: string;
+  hasPassword?: boolean;
 }
 
 export interface AuthResponse {
@@ -132,6 +133,7 @@ export interface BillingCatalog {
 
 export interface AuthOptions {
   passwordResetEnabled: boolean;
+  googleEnabled: boolean;
 }
 
 export interface ReportListResponse {
@@ -293,6 +295,11 @@ export async function getAuthOptions(): Promise<AuthOptions> {
   return apiRequest<AuthOptions>("/api/v1/auth/options");
 }
 
+export function googleAuthUrl(): string {
+  // Toujours l'origine de l'interface : le cookie d'état et le retour Google sont sur cette origine.
+  return "/api/v1/auth/google/start";
+}
+
 export async function forgotPassword(email: string): Promise<{ message: string }> {
   return apiRequest<{ message: string }>("/api/v1/auth/forgot-password", {
     method: "POST",
@@ -314,10 +321,13 @@ export async function exportAccountData(): Promise<unknown> {
   return apiRequest<unknown>("/api/v1/auth/account/export", { auth: true });
 }
 
-export async function deleteAccount(password: string): Promise<void> {
+export async function deleteAccount(input: {
+  password?: string;
+  confirmation?: string;
+}): Promise<void> {
   await apiRequest<void>("/api/v1/auth/account", {
     method: "DELETE",
-    body: { password },
+    body: input,
     auth: true
   });
 }

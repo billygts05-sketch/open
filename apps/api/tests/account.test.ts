@@ -167,7 +167,7 @@ test("santé, catalogue public des offres et options d'authentification", async 
 
     const options = await app.inject({ method: "GET", url: "/api/v1/auth/options" });
     assert.equal(options.statusCode, 200);
-    assert.deepEqual(options.json(), { passwordResetEnabled: false });
+    assert.deepEqual(options.json(), { passwordResetEnabled: false, googleEnabled: false });
 
     const forgot = await app.inject({
       method: "POST",
@@ -237,7 +237,7 @@ test("mot de passe oublié : email générique, jeton unique, sessions invalidé
 
   try {
     const options = await app.inject({ method: "GET", url: "/api/v1/auth/options" });
-    assert.deepEqual(options.json(), { passwordResetEnabled: true });
+    assert.deepEqual(options.json(), { passwordResetEnabled: true, googleEnabled: false });
 
     const email = "alice-reset@example.com";
     const session = await register(app, email);
@@ -1004,5 +1004,71 @@ test("configuration : prix des offres et fournisseur d'email validés", () => {
         EMAIL_FROM: "Pas un email"
       }),
     /EMAIL_FROM/
+  );
+
+  assert.equal(loadConfig(base).google, null);
+
+  const google = loadConfig({
+    ...base,
+    GOOGLE_CLIENT_ID: "1234567890-abc.apps.googleusercontent.com",
+    GOOGLE_CLIENT_SECRET: "GOCSPX-test-secret-123"
+  });
+  assert.deepEqual(google.google, {
+    clientId: "1234567890-abc.apps.googleusercontent.com",
+    clientSecret: "GOCSPX-test-secret-123",
+    redirectUri: "http://localhost:5173/api/v1/auth/google/callback"
+  });
+
+  assert.throws(() => loadConfig({ ...base, GOOGLE_CLIENT_ID: "123.apps.googleusercontent.com" }), /GOOGLE_CLIENT_SECRET/);
+  assert.throws(
+    () =>
+      loadConfig({
+        ...base,
+        GOOGLE_CLIENT_ID: "pas-un-client-id",
+        GOOGLE_CLIENT_SECRET: "GOCSPX-test-secret-123"
+      }),
+    /GOOGLE_CLIENT_ID/
+  );
+  assert.throws(
+    () =>
+      loadConfig({
+        ...base,
+        GOOGLE_CLIENT_ID: "1234567890-abc.apps.googleusercontent.com",
+        GOOGLE_CLIENT_SECRET: "court"
+      }),
+    /GOOGLE_CLIENT_SECRET/
+  );
+  assert.throws(
+    () =>
+      loadConfig({
+        ...base,
+        GOOGLE_CLIENT_ID: "1234567890-abc.apps.googleusercontent.com",
+        GOOGLE_CLIENT_SECRET: "GOCSPX-test-secret-123",
+        GOOGLE_REDIRECT_URI: "https://evil.example/api/v1/auth/google/callback"
+      }),
+    /GOOGLE_REDIRECT_URI/
+  );
+  assert.throws(
+    () =>
+      loadConfig({
+        ...base,
+        GOOGLE_CLIENT_ID: "1234567890-abc.apps.googleusercontent.com",
+        GOOGLE_CLIENT_SECRET: "GOCSPX-test-secret-123",
+        GOOGLE_REDIRECT_URI: "http://localhost:5173/autre-chemin"
+      }),
+    /GOOGLE_REDIRECT_URI/
+  );
+  const production = loadConfig({
+    ...base,
+    NODE_ENV: "production",
+    JWT_SECRET: "0123456789abcdef".repeat(4),
+    DATABASE_PATH: "./data/prod.db",
+    CORS_ORIGIN: "https://app.exemple.fr",
+    GOOGLE_CLIENT_ID: "1234567890-abc.apps.googleusercontent.com",
+    GOOGLE_CLIENT_SECRET: "GOCSPX-test-secret-123"
+  });
+  assert.equal(
+    production.google?.redirectUri,
+    "https://app.exemple.fr/api/v1/auth/google/callback"
   );
 });

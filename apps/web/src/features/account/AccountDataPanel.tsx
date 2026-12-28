@@ -1,9 +1,11 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { ApiError, deleteAccount, exportAccountData } from "../../services/api/client";
+import { PasswordField } from "./PasswordField";
 
 interface AccountDataPanelProps {
   email: string;
+  hasPassword: boolean;
   onAccountDeleted: () => void;
   onSessionExpired: () => void;
 }
@@ -27,6 +29,7 @@ function downloadJson(data: unknown): void {
 
 export function AccountDataPanel({
   email,
+  hasPassword,
   onAccountDeleted,
   onSessionExpired
 }: AccountDataPanelProps) {
@@ -34,6 +37,7 @@ export function AccountDataPanel({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const [confirmed, setConfirmed] = useState(false);
 
   function handleError(caught: unknown, fallback: string) {
@@ -73,9 +77,15 @@ export function AccountDataPanel({
       return;
     }
 
-    if (password.length === 0) {
+    if (hasPassword && password.length === 0) {
       setNotice("");
       setError("Saisissez votre mot de passe pour confirmer la suppression.");
+      return;
+    }
+
+    if (!hasPassword && confirmation !== "SUPPRIMER") {
+      setNotice("");
+      setError("Saisissez SUPPRIMER pour confirmer la suppression.");
       return;
     }
 
@@ -90,8 +100,9 @@ export function AccountDataPanel({
     setBusy("delete");
 
     try {
-      await deleteAccount(password);
+      await deleteAccount(hasPassword ? { password } : { confirmation });
       setPassword("");
+      setConfirmation("");
       setConfirmed(false);
       onAccountDeleted();
     } catch (caught) {
@@ -165,25 +176,47 @@ export function AccountDataPanel({
 
           <form id="account-delete-form" className="account-form" onSubmit={handleDelete} noValidate>
             <div className="field-grid">
-              <label className="field field-wide" htmlFor="account-delete-password">
-                <span className="label-text">Mot de passe actuel</span>
-                <input
+              {hasPassword ? (
+                <PasswordField
                   id="account-delete-password"
                   name="confirm-password"
-                  type="password"
+                  label="Mot de passe actuel"
                   autoComplete="current-password"
                   maxLength={128}
-                  required
+                  wide
                   value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
+                  onChange={(next) => {
+                    setPassword(next);
                     if (error) {
                       setError("");
                     }
                   }}
                   placeholder="Mot de passe du compte"
                 />
-              </label>
+              ) : (
+                <label className="field field-wide" htmlFor="account-delete-confirmation">
+                  <span className="label-text">Confirmation</span>
+                  <input
+                    id="account-delete-confirmation"
+                    name="confirmation"
+                    type="text"
+                    autoComplete="off"
+                    maxLength={20}
+                    required
+                    value={confirmation}
+                    onChange={(event) => {
+                      setConfirmation(event.target.value);
+                      if (error) {
+                        setError("");
+                      }
+                    }}
+                    placeholder="SUPPRIMER"
+                  />
+                  <span className="hint">
+                    Votre compte utilise la connexion Google. Saisissez SUPPRIMER pour confirmer.
+                  </span>
+                </label>
+              )}
             </div>
 
             <label className="checkbox-field" htmlFor="account-delete-confirm">
@@ -206,7 +239,11 @@ export function AccountDataPanel({
                 type="submit"
                 id="account-delete"
                 className="btn btn-danger"
-                disabled={busy !== null || password.length === 0 || !confirmed}
+                disabled={
+                  busy !== null ||
+                  !confirmed ||
+                  (hasPassword ? password.length === 0 : confirmation !== "SUPPRIMER")
+                }
               >
                 {busy === "delete" ? "Suppression…" : "Supprimer définitivement mon compte"}
               </button>

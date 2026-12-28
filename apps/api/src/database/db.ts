@@ -108,7 +108,15 @@ function migrate(db: Database): void {
     db.exec("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0");
   }
 
+  // Identifiant immuable du compte Google associé (connexion sans mot de passe).
+  if (!hasColumn(db, "users", "google_sub")) {
+    db.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
+  }
+
   db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub
+      ON users(google_sub) WHERE google_sub IS NOT NULL;
+
     CREATE INDEX IF NOT EXISTS idx_reports_project_created
       ON reports(project_id, created_at DESC);
   `);

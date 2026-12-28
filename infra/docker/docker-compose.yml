@@ -39,6 +39,10 @@ services:
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
       EMAIL_API_KEY: ${EMAIL_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      # Connexion Google (optionnelle) ; l'URI de retour par défaut est PUBLIC_URL/api/v1/auth/google/callback.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
     volumes:
       - api_data:/app/data
     expose:

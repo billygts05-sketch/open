@@ -4,8 +4,10 @@ import {
   ApiError,
   forgotPassword,
   getAuthOptions,
+  googleAuthUrl,
   resetPassword
 } from "../../services/api/client";
+import { PasswordField } from "./PasswordField";
 
 export type AuthMode = "login" | "register";
 
@@ -52,6 +54,7 @@ export function AccountPanel({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [resetEnabled, setResetEnabled] = useState(true);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +63,7 @@ export function AccountPanel({
       .then((options) => {
         if (!cancelled) {
           setResetEnabled(options.passwordResetEnabled);
+          setGoogleEnabled(options.googleEnabled);
         }
       })
       .catch(() => {
@@ -227,93 +231,99 @@ export function AccountPanel({
       </div>
 
       {view === "auth" ? (
-        <form id="account-form" className="account-form" onSubmit={handleAuthSubmit} noValidate>
-          <div className="field-grid">
-            <label className="field" htmlFor="auth-email">
-              <span className="label-text">Email</span>
-              <input
-                id="auth-email"
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                maxLength={254}
-                required
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  if (error) {
-                    setError("");
-                  }
-                }}
-                placeholder="vous@exemple.com"
-              />
-            </label>
+        <>
+          {googleEnabled ? (
+            <div className="auth-google">
+              <a id="auth-google" className="btn auth-google-btn" href={googleAuthUrl()}>
+                Continuer avec Google
+              </a>
+              <p className="auth-divider">ou avec votre adresse email</p>
+            </div>
+          ) : null}
+          <form id="account-form" className="account-form" onSubmit={handleAuthSubmit} noValidate>
+            <div className="field-grid">
+              <label className="field" htmlFor="auth-email">
+                <span className="label-text">Email</span>
+                <input
+                  id="auth-email"
+                  name="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  maxLength={254}
+                  required
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    if (error) {
+                      setError("");
+                    }
+                  }}
+                  placeholder="vous@exemple.com"
+                />
+              </label>
 
-            <label className="field" htmlFor="auth-password">
-              <span className="label-text">Mot de passe</span>
-              <input
+              <PasswordField
                 id="auth-password"
                 name="password"
-                type="password"
+                label="Mot de passe"
                 autoComplete="current-password"
                 minLength={MIN_PASSWORD_LENGTH}
                 maxLength={MAX_PASSWORD_LENGTH}
-                required
                 value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
+                onChange={(next) => {
+                  setPassword(next);
                   if (error) {
                     setError("");
                   }
                 }}
                 placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`}
+                hint="12 caractères minimum. Utilisez un mot de passe unique."
               />
-              <span className="hint">12 caractères minimum. Utilisez un mot de passe unique.</span>
-            </label>
-          </div>
+            </div>
 
-          <div className="actions">
-            <button
-              type="submit"
-              id="auth-login"
-              className="btn btn-primary"
-              disabled={busy !== null}
-            >
-              {busy === "login" ? "Connexion…" : "Se connecter"}
-            </button>
-            <button
-              type="button"
-              id="auth-register"
-              className="btn"
-              disabled={busy !== null}
-              onClick={() => void submitAuth("register")}
-            >
-              {busy === "register" ? "Création…" : "Créer un compte"}
-            </button>
-            <p
-              id="auth-status"
-              className={error ? "status is-error" : "status"}
-              role="status"
-              aria-live="polite"
-            >
-              {error || notice}
-            </p>
-          </div>
-
-          {resetEnabled ? (
-            <div className="account-links">
+            <div className="actions">
+              <button
+                type="submit"
+                id="auth-login"
+                className="btn btn-primary"
+                disabled={busy !== null}
+              >
+                {busy === "login" ? "Connexion…" : "Se connecter"}
+              </button>
               <button
                 type="button"
-                id="auth-forgot-link"
-                className="btn-link"
-                onClick={() => changeView("forgot")}
+                id="auth-register"
+                className="btn"
+                disabled={busy !== null}
+                onClick={() => void submitAuth("register")}
               >
-                Mot de passe oublié ?
+                {busy === "register" ? "Création…" : "Créer un compte"}
               </button>
+              <p
+                id="auth-status"
+                className={error ? "status is-error" : "status"}
+                role="status"
+                aria-live="polite"
+              >
+                {error || notice}
+              </p>
             </div>
-          ) : null}
-        </form>
+
+            {resetEnabled ? (
+              <div className="account-links">
+                <button
+                  type="button"
+                  id="auth-forgot-link"
+                  className="btn-link"
+                  onClick={() => changeView("forgot")}
+                >
+                  Mot de passe oublié ?
+                </button>
+              </div>
+            ) : null}
+          </form>
+        </>
       ) : view === "forgot" ? (
         <form id="forgot-form" className="account-form" onSubmit={submitForgot} noValidate>
           <div className="field-grid">
@@ -372,47 +382,39 @@ export function AccountPanel({
       ) : (
         <form id="reset-form" className="account-form" onSubmit={submitReset} noValidate>
           <div className="field-grid">
-            <label className="field" htmlFor="reset-password">
-              <span className="label-text">Nouveau mot de passe</span>
-              <input
-                id="reset-password"
-                name="new-password"
-                type="password"
-                autoComplete="new-password"
-                minLength={MIN_PASSWORD_LENGTH}
-                maxLength={MAX_PASSWORD_LENGTH}
-                required
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  if (error) {
-                    setError("");
-                  }
-                }}
-                placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`}
-              />
-            </label>
+            <PasswordField
+              id="reset-password"
+              name="new-password"
+              label="Nouveau mot de passe"
+              autoComplete="new-password"
+              minLength={MIN_PASSWORD_LENGTH}
+              maxLength={MAX_PASSWORD_LENGTH}
+              value={password}
+              onChange={(next) => {
+                setPassword(next);
+                if (error) {
+                  setError("");
+                }
+              }}
+              placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`}
+            />
 
-            <label className="field" htmlFor="reset-password-confirm">
-              <span className="label-text">Confirmer le mot de passe</span>
-              <input
-                id="reset-password-confirm"
-                name="confirm-password"
-                type="password"
-                autoComplete="new-password"
-                minLength={MIN_PASSWORD_LENGTH}
-                maxLength={MAX_PASSWORD_LENGTH}
-                required
-                value={confirmPassword}
-                onChange={(event) => {
-                  setConfirmPassword(event.target.value);
-                  if (error) {
-                    setError("");
-                  }
-                }}
-                placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`}
-              />
-            </label>
+            <PasswordField
+              id="reset-password-confirm"
+              name="confirm-password"
+              label="Confirmer le mot de passe"
+              autoComplete="new-password"
+              minLength={MIN_PASSWORD_LENGTH}
+              maxLength={MAX_PASSWORD_LENGTH}
+              value={confirmPassword}
+              onChange={(next) => {
+                setConfirmPassword(next);
+                if (error) {
+                  setError("");
+                }
+              }}
+              placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`}
+            />
           </div>
 
           <div className="actions">

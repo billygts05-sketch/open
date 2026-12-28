@@ -9,6 +9,13 @@ const scryptAsync = promisify(scryptCallback) as (
 
 const KEY_LENGTH = 64;
 
+/** Valeur sentinelle pour les comptes créés sans mot de passe (connexion Google uniquement). */
+export const EXTERNAL_AUTH_PASSWORD = "!external-auth";
+
+export function hasPasswordCredential(stored: string): boolean {
+  return stored.startsWith("scrypt$");
+}
+
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString("hex");
   const derived = await scryptAsync(password, salt, KEY_LENGTH);

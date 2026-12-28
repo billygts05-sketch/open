@@ -65,7 +65,7 @@ curl -fsS http://127.0.0.1:8080/health
    docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build
    ```
 5. Caddy obtient le certificat Let's Encrypt et le renouvelle automatiquement (stocké dans le volume `caddy_data`). Vérifier : `curl -fsS https://app.exemple.fr/health`.
-6. Compléter `infra/docker/.env` selon les besoins : identité légale (`VITE_LEGAL_*`, intégrée au build web), emails (`EMAIL_*`), prix (`PRICE_*`), facturation (`PADDLE_*`). Reconstruire : `docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build`.
+6. Compléter `infra/docker/.env` selon les besoins : identité légale (`VITE_LEGAL_*`, intégrée au build web), emails (`EMAIL_*`), connexion Google (`GOOGLE_*`), prix (`PRICE_*`), facturation (`PADDLE_*`). Reconstruire : `docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build`.
 7. Créer la première sauvegarde après validation (voir « Données et sauvegardes »).
 
 ## PaaS ou équilibreur TLS en amont
@@ -92,10 +92,11 @@ curl -fsS http://127.0.0.1:8080/health
 | `PADDLE_ENVIRONMENT` | `sandbox` ou `live` (optionnel ; déduit de la clé API si vide, doit rester cohérent avec la clé et le jeton client). |
 | `PRICE_PRO_MONTHLY`, `PRICE_TEAM_MONTHLY` | Prix affichés dans l'interface et le catalogue public, en euros HT par mois et par compte (forfait) (`9`, `9.90` ou `12,50` ; 0 à 10 000). Défauts : `9` et `29`. À aligner sur les prix réels configurés dans Paddle (la TVA est ajoutée par Paddle au paiement). |
 | `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM` | Réinitialisation de mot de passe par email (Resend ou Brevo). Les trois vont ensemble ; vides = fonction désactivée (`503 EMAIL_DISABLED`, lien masqué dans l'interface). Voir « Emails transactionnels ». |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Connexion Google OAuth 2.0 / OpenID Connect (optionnelle). L'identifiant et le secret client vont ensemble ; vides = bouton « Continuer avec Google » masqué et routes `/api/v1/auth/google/*` absentes. `GOOGLE_REDIRECT_URI` est optionnel (défaut : `PUBLIC_URL/api/v1/auth/google/callback`). Le secret reste strictement côté serveur. Voir « Connexion Google ». |
 | `VITE_API_URL` | Vide par défaut (même origine, recommandé). Toute variable `VITE_*` est visible dans le navigateur : aucun secret. |
 | `VITE_LEGAL_*` | Informations publiques affichées sur les pages légales (éditeur, immatriculation, hébergeur, médiateur, email de contact). Intégrées au **build** de l'image web : reconstruire `web` après modification. Une valeur vide affiche « Non communiqué ». |
 
-Validation au démarrage (`NODE_ENV=production`) : `CORS_ORIGIN` (donc `PUBLIC_URL`) doit être en HTTPS hors hôte local, `DATABASE_PATH` ne peut pas être `:memory:`, les variables Paddle partielles, invalides ou incohérentes (environnement, jeton client, préfixe de clé) sont refusées, les variables email partielles ou invalides et les prix hors bornes aussi, `TRUST_PROXY` doit être `false` ou une liste de proxies valides. Un échec de configuration arrête le serveur avec un message explicite dans les journaux.
+Validation au démarrage (`NODE_ENV=production`) : `CORS_ORIGIN` (donc `PUBLIC_URL`) doit être en HTTPS hors hôte local, `DATABASE_PATH` ne peut pas être `:memory:`, les variables Paddle partielles, invalides ou incohérentes (environnement, jeton client, préfixe de clé) sont refusées, les variables email partielles ou invalides, les variables Google partielles ou invalides (URI de retour hors origine autorisée ou sans HTTPS en production hors hôte local) et les prix hors bornes aussi, `TRUST_PROXY` doit être `false` ou une liste de proxies valides. Un échec de configuration arrête le serveur avec un message explicite dans les journaux.
 
 ## Paddle Billing réel (production)
 
@@ -160,7 +161,7 @@ La réinitialisation de mot de passe est optionnelle. Sans configuration, l'inte
    EMAIL_API_KEY=re_...           # ou xkeysib-...
    EMAIL_FROM="BugClear <contact@exemple.fr>"
    ```
-4. Recréer l'API : `docker compose up -d --build api`. Vérifier `GET /api/v1/auth/options` → `{"passwordResetEnabled":true}`.
+4. Recréer l'API : `docker compose up -d --build api`. Vérifier `GET /api/v1/auth/options` → `{"passwordResetEnabled":true,"googleEnabled":…}`.
 5. Tester le parcours complet avec une adresse réelle : demande, réception du lien `https://<domaine>/?reset=...`, nouveau mot de passe, reconnexion, puis vérifier que l'ancien lien est refusé (usage unique).
 
 Le lien de réinitialisation pointe vers la première origine de `CORS_ORIGIN`, c'est-à-dire `PUBLIC_URL` : le domaine doit donc être celui de l'application. Les jetons sont stockés uniquement sous forme de condensat SHA-256, expirent après 30 minutes et ne servent qu'une fois. Les échecs d'envoi sont journalisés sans secret et la réponse HTTP reste générique (`202`) pour ne pas révéler l'existence d'un compte.
@@ -174,6 +175,32 @@ Pour que les emails arrivent en boîte de réception plutôt qu'en spam, publier
 - **DMARC** : `TXT` sur `_dmarc.exemple.fr`, par exemple `v=DMARC1; p=none; rua=mailto:dmarc@exemple.fr` pour commencer, puis `p=quarantine` ou `p=reject` après analyse des rapports.
 - Utiliser si possible un sous-domaine d'envoi dédié (ex. `mail.exemple.fr`) pour isoler la réputation.
 - Vérifier avec un email réel vers Gmail/Outlook et les en-têtes `Authentication-Results` (`spf=pass`, `dkim=pass`, `dmarc=pass`).
+
+## Connexion Google (optionnelle)
+
+La connexion Google utilise OAuth 2.0 / OpenID Connect (flux code + PKCE S256), entièrement côté serveur pour l'échange du code. Sans configuration, l'interface masque le bouton « Continuer avec Google » et les routes `/api/v1/auth/google/*` ne sont pas enregistrées.
+
+1. Dans **Google Cloud Console** (console.cloud.google.com), créer ou choisir un projet, puis ouvrir **APIs & Services → OAuth consent screen** (écran de consentement) : type « External », nom de l'application « BugClear », email de support, domaine autorisé `https://<domaine>`, et publier l'application (sinon seuls les comptes de test peuvent se connecter). Les scopes nécessaires sont `openid`, `email` et `profile`.
+2. Créer un **identifiant client OAuth** de type « Application Web » (**APIs & Services → Credentials → Create credentials → OAuth client ID**). Dans **Authorized redirect URIs**, déclarer exactement :
+   - production : `https://<domaine>/api/v1/auth/google/callback` ;
+   - développement local (optionnel) : `http://localhost:5173/api/v1/auth/google/callback`.
+   L'URI doit correspondre caractère pour caractère à `GOOGLE_REDIRECT_URI` (ou à la valeur par défaut `PUBLIC_URL/api/v1/auth/google/callback`).
+3. Renseigner `infra/docker/.env` (jamais dans Git) :
+   ```dotenv
+   GOOGLE_CLIENT_ID=1234567890-....apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=GOCSPX-...
+   # Optionnel : par défaut PUBLIC_URL/api/v1/auth/google/callback
+   GOOGLE_REDIRECT_URI=
+   ```
+4. Recréer l'API : `docker compose up -d api`. Vérifier `GET /api/v1/auth/options` → `{"passwordResetEnabled":…,"googleEnabled":true}` et la présence du bouton « Continuer avec Google » dans le panneau « Espace personnel ».
+5. Tester avec un compte Google : bouton, consentement, retour sur `https://<domaine>/?auth=google-success`, message de succès, URL nettoyée, session active (cookie `bugclear_session`). Tester aussi l'annulation (retour `?auth=google-cancelled`).
+
+Comportement de sécurité :
+
+- L'état OAuth et le vérificateur PKCE sont portés par un cookie signé `bugclear_oauth_state` (`HttpOnly`, `SameSite=Lax`, `Path=/api/v1/auth/google`, `Secure` en production, 10 minutes), supprimé au retour de Google. L'URL de retour (`code`, `state`) n'est jamais journalisée.
+- Google doit renvoyer `email_verified: true`. Le compte est d'abord recherché par identifiant Google (`users.google_sub`, index unique partiel) ; sinon par adresse email vérifiée : un compte existant sans Google est rattaché, un compte déjà rattaché à un autre identifiant Google est refusé (`?auth=google-conflict`), sinon un compte est créé sans mot de passe utilisable.
+- Aucun jeton Google n'est stocké. Un compte créé uniquement via Google (`hasPassword: false`) ne peut pas se connecter par mot de passe ; sa suppression demande la saisie de `SUPPRIMER` (au lieu du mot de passe).
+- Changer `GOOGLE_CLIENT_SECRET` ou supprimer l'identifiant dans Google Cloud Console désactive immédiatement la connexion Google ; retirer les trois variables de `infra/docker/.env` et recréer l'API masque le bouton.
 
 ## Supervision, journaux et alertes
 
@@ -206,18 +233,21 @@ Pour que les emails arrivent en boîte de réception plutôt qu'en spam, publier
 - Seul le conteneur `web` est exposé ; l'API n'écoute que sur le réseau Docker privé.
 - L'API tourne en utilisateur non privilégié, système de fichiers en lecture seule, toutes capacités retirées, `no-new-privileges`. Les images ne contiennent ni `.env` ni base de données.
 - `infra/docker/.env` n'est jamais committé (`.gitignore`) ; limiter ses permissions (`chmod 600`).
-- Les variables `VITE_LEGAL_*` sont publiques (intégrées au build web) : n'y placer que des informations destinées à être publiées. `JWT_SECRET`, `INTEGRATIONS_ENCRYPTION_KEY`, `EMAIL_API_KEY`, `PADDLE_API_KEY` et `PADDLE_WEBHOOK_SECRET` restent uniquement dans `infra/docker/.env` ou un gestionnaire de secrets. Le jeton client Paddle.js (`PADDLE_CLIENT_TOKEN`) est public par conception mais reste configuré côté serveur pour n'être exposé qu'au travers du catalogue des offres.
+- Les variables `VITE_LEGAL_*` sont publiques (intégrées au build web) : n'y placer que des informations destinées à être publiées. `JWT_SECRET`, `INTEGRATIONS_ENCRYPTION_KEY`, `EMAIL_API_KEY`, `GOOGLE_CLIENT_SECRET`, `PADDLE_API_KEY` et `PADDLE_WEBHOOK_SECRET` restent uniquement dans `infra/docker/.env` ou un gestionnaire de secrets. Le jeton client Paddle.js (`PADDLE_CLIENT_TOKEN`) est public par conception mais reste configuré côté serveur pour n'être exposé qu'au travers du catalogue des offres.
 - HTTPS obligatoire en production : cookies `Secure`, HSTS, CSP stricte côté interface (aucun script en ligne), Helmet côté API.
 - Rate limiting en mémoire par instance : adapté à un déploiement mono-instance ; pour plusieurs instances, prévoir un stockage partagé (Redis).
 - Mettre à jour régulièrement les images de base (`docker compose build --pull`) ; la CI rejoue tests, build, audit et construction des images.
 
 ## Dépannage
 
-- **L'API redémarre en boucle** : `docker compose logs api` indique la variable refusée (`JWT_SECRET`, `CORS_ORIGIN`, `TRUST_PROXY`, variables Paddle, email ou prix partielles ou invalides).
+- **L'API redémarre en boucle** : `docker compose logs api` indique la variable refusée (`JWT_SECRET`, `CORS_ORIGIN`, `TRUST_PROXY`, variables Paddle, email, Google ou prix partielles ou invalides).
 - **Facturation indisponible (503 `BILLING_DISABLED`)** : `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRICE_PRO` et `PADDLE_CLIENT_TOKEN` ne sont pas toutes définies ou valides, ou `PADDLE_ENVIRONMENT` est incohérent avec la clé/le jeton.
 - **Paiement ouvert puis refermé sans confirmation** : vérifier que le lien de paiement par défaut (`PATCH /settings/checkout-url`) et le domaine approuvé dans Paddle correspondent à `https://<domaine>/` (l'API n'envoie pas `checkout.url`), que la CSP autorise `cdn.paddle.com` et `*.paddle.com` (dont `style-src`), et que la destination de notification livre bien `subscription.*` vers `https://<domaine>/api/v1/billing/webhook`.
 - **Portail de facturation indisponible (409 `NO_CUSTOMER`)** : le compte n'a pas encore de client Paddle associé (aucun abonnement payé via Paddle) ; après un premier paiement, le webhook enregistre `billing_customer_id`.
 - **Mot de passe oublié indisponible (503 `EMAIL_DISABLED`, lien masqué)** : `EMAIL_PROVIDER`, `EMAIL_API_KEY` et `EMAIL_FROM` ne sont pas tous définis, ou `EMAIL_PROVIDER` n'est pas `resend`/`brevo`.
+- **Bouton « Continuer avec Google » absent** : `GOOGLE_CLIENT_ID` ou `GOOGLE_CLIENT_SECRET` manque dans `infra/docker/.env`, ou l'API n'a pas été recréée ; vérifier `GET /api/v1/auth/options` (`googleEnabled`).
+- **Erreur Google `redirect_uri_mismatch`** : l'URI de redirection déclarée dans Google Cloud Console ne correspond pas exactement à `GOOGLE_REDIRECT_URI` (ou à `PUBLIC_URL/api/v1/auth/google/callback`) ; corriger l'un des deux puis relancer l'API si `PUBLIC_URL` a changé.
+- **Connexion Google refusée avec `?auth=google-conflict`** : l'adresse email du compte Google est déjà rattachée à un autre identifiant Google ; utiliser le compte Google d'origine ou contacter l'éditeur.
 - **Lien de réinitialisation vers un mauvais domaine** : le lien utilise la première origine de `CORS_ORIGIN` (donc `PUBLIC_URL`) ; corriger `PUBLIC_URL` puis recréer l'API.
 - **`/health` répond 503** : la base SQLite est inaccessible (volume `api_data` non monté, droits, disque plein) ; inspecter `docker compose logs api` et `docker compose ps`.
 - **403 `CSRF_INVALID`** : vérifier que l'interface et l'API sont bien servies sur la même origine et que le cookie `bugclear_csrf` est présent.
@@ -231,6 +261,7 @@ Pour que les emails arrivent en boîte de réception plutôt qu'en spam, publier
 - [ ] Paddle Live configuré (compte validé, lien de paiement par défaut et domaine approuvé `https://<domaine>/`, jeton client Paddle.js, clé API aux permissions minimales, prix Pro/Team, destination de notification `subscription.*` et secret) ; `billingEnabled: true` et `teamPlanAvailable` attendu ; `PRICE_PRO_MONTHLY`/`PRICE_TEAM_MONTHLY` alignés sur les prix Paddle ; parcours de paiement et portail testés en sandbox puis en live.
 - [ ] Identité légale renseignée (`VITE_LEGAL_*`), image web reconstruite, pages Mentions légales / CGU / Confidentialité / Cookies relues et validées (juriste) ; plus aucun « Non communiqué » visible.
 - [ ] Emails configurés (`EMAIL_*`), SPF/DKIM/DMARC publiés, réinitialisation de mot de passe testée de bout en bout (`passwordResetEnabled: true`).
+- [ ] Connexion Google configurée si souhaitée (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, URI de redirection `https://<domaine>/api/v1/auth/google/callback` déclarée dans Google Cloud Console, écran de consentement publié) ; parcours connexion/déconnexion testé (`googleEnabled: true`) ; sinon bouton masqué (`googleEnabled: false`).
 - [ ] Supervision externe sur `https://<domaine>/health` avec alerte configurée ; journaux vérifiés (aucun secret).
 - [ ] Sauvegarde initiale effectuée et restauration testée.
-- [ ] Parcours vérifié en HTTPS : inscription, connexion, rapport, équipe, export, mot de passe oublié, export/suppression des données, déconnexion ; en-têtes de sécurité et cookies présents ; `robots.txt` et `og-image.png` servis.
+- [ ] Parcours vérifié en HTTPS : inscription, connexion (mot de passe et Google si activé), rapport, équipe, export, mot de passe oublié, export/suppression des données, déconnexion ; en-têtes de sécurité et cookies présents ; `robots.txt` et `og-image.png` servis.

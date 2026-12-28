@@ -353,6 +353,47 @@ export default function App() {
   }, [resetToken]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authResult = params.get("auth");
+
+    if (authResult === null) {
+      return;
+    }
+
+    params.delete("auth");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`
+    );
+
+    const messages: Record<string, { message: string; isError: boolean }> = {
+      "google-success": { message: "Connexion réussie avec Google.", isError: false },
+      "google-cancelled": { message: "Connexion avec Google annulée.", isError: false },
+      "google-conflict": {
+        message: "Ce compte est déjà associé à une autre connexion Google.",
+        isError: true
+      },
+      "google-unavailable": {
+        message: "La connexion avec Google est momentanément indisponible.",
+        isError: true
+      },
+      "google-error": {
+        message: "La connexion avec Google n'a pas abouti. Réessayez.",
+        isError: true
+      }
+    };
+    const entry = messages[authResult];
+
+    showStatus(
+      entry?.message ?? "La connexion avec Google n'a pas abouti. Réessayez.",
+      entry?.isError ?? true
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
 
     fetchCurrentUser()
@@ -964,6 +1005,7 @@ export default function App() {
                 />
                 <AccountDataPanel
                   email={user.email}
+                  hasPassword={user.hasPassword !== false}
                   onAccountDeleted={handleAccountDeleted}
                   onSessionExpired={expireSession}
                 />

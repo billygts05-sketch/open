@@ -355,8 +355,13 @@ function Confidentialite() {
       <ul>
         <li>
           <strong>Compte :</strong> adresse email, mot de passe conservé sous forme sécurisée et
-          irréversible, date de création du compte et informations nécessaires à la gestion des
-          sessions.
+          irréversible (le cas échéant), date de création du compte et informations nécessaires à
+          la gestion des sessions.
+        </li>
+        <li>
+          <strong>Connexion avec Google (si vous choisissez ce moyen) :</strong> identifiant de
+          compte Google et adresse email vérifiée par Google, pour créer votre compte ou vous
+          reconnecter.
         </li>
         <li>
           <strong>Contenus :</strong> rapports de bugs enregistrés (titre, gravité, environnement,
@@ -438,6 +443,10 @@ function Confidentialite() {
           réinitialisation de mot de passe ;
         </li>
         <li>
+          Google Ireland Limited, uniquement lorsque vous choisissez de vous connecter avec
+          Google, pour vérifier votre identité et votre adresse email ;
+        </li>
+        <li>
           les fournisseurs d'intégration (GitHub, Jira, Linear, Slack), uniquement lorsque
           l'utilisateur configure l'intégration et demande un export.
         </li>
@@ -450,9 +459,9 @@ function Confidentialite() {
 
       <h2>6. Transferts hors de l'Union européenne</h2>
       <p>
-        Certains prestataires (notamment Paddle ou le fournisseur d'emails) peuvent traiter des
-        données en dehors de l'Union européenne. Ces transferts sont encadrés par les garanties
-        prévues par le RGPD (clauses contractuelles types de la Commission européenne ou
+        Certains prestataires (notamment Paddle, Google ou le fournisseur d'emails) peuvent
+        traiter des données en dehors de l'Union européenne. Ces transferts sont encadrés par les
+        garanties prévues par le RGPD (clauses contractuelles types de la Commission européenne ou
         mécanisme équivalent).
       </p>
 
@@ -552,12 +561,27 @@ function Cookies() {
                 Cookie sécurisé, transmis uniquement via HTTPS, vérifié à chaque action sensible.
               </td>
             </tr>
+            <tr>
+              <td data-label="Nom">
+                <code>bugclear_oauth_state</code>
+              </td>
+              <td data-label="Finalité">
+                Sécuriser la connexion avec Google pendant le retour depuis Google et empêcher
+                les requêtes falsifiées.
+              </td>
+              <td data-label="Durée">10 minutes</td>
+              <td data-label="Caractéristiques">
+                Cookie sécurisé, inaccessible aux scripts de la page, supprimé dès la fin de la
+                connexion.
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
       <p>
-        Ces cookies sont posés uniquement lors de la création de compte, de la connexion ou de la
-        réinitialisation du mot de passe. La déconnexion les supprime.
+        Ces cookies sont posés uniquement lors de la création de compte, de la connexion, de la
+        connexion avec Google ou de la réinitialisation du mot de passe. La déconnexion supprime
+        les cookies de session.
       </p>
 
       <h2>3. Stockage local du navigateur</h2>

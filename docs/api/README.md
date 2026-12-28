@@ -16,7 +16,8 @@ API REST JSON versionnée (`/api/v1`), servie par Fastify 5 (`apps/api`). Cette 
 - La session repose sur un **JWT signé HS256** (durée 7 jours) transporté uniquement dans le cookie `bugclear_session` (`HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` en production). Le jeton n'est jamais renvoyé dans un corps JSON ni accepté dans un en-tête `Authorization`.
 - Le claim `pwv` porte la version de session de l'utilisateur (`users.token_version`). Toute réinitialisation de mot de passe l'incrémente : les sessions existantes sont immédiatement invalidées. Un compte supprimé est également rejeté (401) même si le jeton n'a pas expiré.
 - Un second cookie `bugclear_csrf` (lisible par JavaScript, `SameSite=Strict`, `Secure` en production) porte un jeton aléatoire. Toute méthode non sûre (`POST`, `PUT`, `PATCH`, `DELETE`) sur une route authentifiée exige l'en-tête `X-CSRF-Token` égal à ce cookie (comparaison à temps constant), sinon `403 CSRF_INVALID`.
-- Les routes publiques (inscription, connexion, mot de passe oublié, réinitialisation, catalogue des offres, santé, modèles) n'exigent pas de jeton CSRF.
+- La connexion Google utilise un cookie temporaire `bugclear_oauth_state` (`HttpOnly`, `SameSite=Lax`, `Path=/api/v1/auth/google`, `Secure` en production, 10 minutes), supprimé au retour de Google. Il contient un état OAuth signé et le vérificateur PKCE.
+- Les routes publiques (inscription, connexion, mot de passe oublié, réinitialisation, connexion Google, catalogue des offres, santé, modèles) n'exigent pas de jeton CSRF.
 - `POST /api/v1/auth/logout`, `POST /api/v1/auth/reset-password` et `DELETE /api/v1/auth/account` effacent les deux cookies.
 - **CORS** : origines listées dans `CORS_ORIGIN`, `credentials: true`, en-têtes autorisés `Content-Type` et `X-CSRF-Token`.
 
@@ -43,6 +44,8 @@ Réponse `429` avec `{ "error": { "code": "RATE_LIMITED", "message": "Trop de re
 | --- | --- |
 | Global (toutes routes, par IP réelle) | 120 requêtes / minute |
 | `POST /auth/register`, `POST /auth/login` | 10 / minute |
+| `GET /auth/google/start` | 20 / minute |
+| `GET /auth/google/callback` | 30 / minute |
 | `POST /auth/forgot-password` | 5 / minute |
 | `POST /auth/reset-password` | 10 / minute |
 | `DELETE /auth/account` | 5 / minute |
@@ -78,10 +81,10 @@ Derrière un reverse proxy, l'IP réelle est lue dans `X-Forwarded-For` uniqueme
 Indique les fonctionnalités actives, pour que l'interface n'affiche pas un lien inutilisable.
 
 ```json
-{ "passwordResetEnabled": true }
+{ "passwordResetEnabled": true, "googleEnabled": true }
 ```
 
-`passwordResetEnabled` vaut `true` uniquement si un fournisseur d'email est configuré (`EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM`).
+`passwordResetEnabled` vaut `true` uniquement si un fournisseur d'email est configuré (`EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM`). `googleEnabled` vaut `true` uniquement si la connexion Google est configurée (`GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET`).
 
 ### `POST /api/v1/auth/register` — public (10/min)
 
@@ -99,13 +102,22 @@ Corps : `{ "email", "password" }`.
 - `401 INVALID_CREDENTIALS` : message identique pour un email inconnu ou un mot de passe faux (comparaison avec un hachage factice pour limiter les attaques temporelles).
 - `429 RATE_LIMITED`.
 
+### `GET /api/v1/auth/google/start` et `GET /api/v1/auth/google/callback` — publics (20/min et 30/min)
+
+Connexion Google OAuth 2.0 / OpenID Connect (flux code + PKCE S256). Routes présentes uniquement si `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` sont configurés (sinon `404 NOT_FOUND`).
+
+- `start` pose le cookie signé `bugclear_oauth_state` (10 minutes) et redirige (302) vers `https://accounts.google.com/o/oauth2/v2/auth` (`scope=openid email profile`, `prompt=select_account`).
+- `callback` vérifie l'état signé, échange le code auprès de `https://oauth2.googleapis.com/token` (avec le vérificateur PKCE), récupère le profil via `https://openidconnect.googleapis.com/v1/userinfo` et exige `email_verified: true`. Aucun jeton Google n'est stocké.
+- Compte retrouvé par `google_sub` (colonne `users.google_sub`, index unique), sinon par email normalisé : un compte existant sans Google est rattaché, un compte déjà rattaché à un autre identifiant Google est refusé (`google-conflict`), sinon le compte est créé sans mot de passe utilisable (`hasPassword: false`).
+- Redirection finale vers `<première origine CORS>/?auth=google-success|google-cancelled|google-error|google-conflict|google-unavailable` ; en cas de succès, cookies de session et CSRF posés comme pour une connexion classique.
+
 ### `POST /api/v1/auth/logout` — authentifié + CSRF
 
 - `204` sans corps, cookies effacés.
 
 ### `GET /api/v1/auth/me` — authentifié
 
-- `200 { "user": { "id", "email", "createdAt" } }`.
+- `200 { "user": { "id", "email", "createdAt", "hasPassword" } }` (`hasPassword` vaut `false` pour un compte créé uniquement via Google).
 - `401 UNAUTHORIZED` : session absente, expirée, révoquée ou compte supprimé.
 
 ### `POST /api/v1/auth/forgot-password` — public (5/min)
@@ -157,9 +169,9 @@ Renvoie toutes les données personnelles de l'utilisateur dans un fichier JSON t
 
 ### `DELETE /api/v1/auth/account` — authentifié + CSRF (5/min)
 
-Corps : `{ "password": "mot de passe actuel" }`.
+Corps : `{ "password": "mot de passe actuel" }` pour un compte avec mot de passe, ou `{ "confirmation": "SUPPRIMER" }` pour un compte sans mot de passe (créé via Google).
 
-1. Le mot de passe est vérifié → `403 INVALID_PASSWORD` sinon (la session reste active).
+1. Si le compte possède un mot de passe, il est vérifié → `403 INVALID_PASSWORD` sinon (la session reste active). Sinon `confirmation` doit valoir exactement `SUPPRIMER` → `400 CONFIRMATION_REQUIRED` sinon.
 2. Si un abonnement payant est actif (`plan` différent de `free`) :
    - sans configuration Paddle ou sans identifiant d'abonnement : `409 SUBSCRIPTION_ACTIVE` (résiliation manuelle requise) ;
    - sinon l'abonnement est résilié immédiatement auprès de Paddle (`POST https://api.paddle.com/subscriptions/{id}/cancel` avec `effective_from: "immediately"` ; un abonnement déjà annulé — `400` avec `subscription_is_canceled_action_invalid` — ou introuvable — `404` — est accepté comme déjà résilié) ; un échec renvoie `502 PAYMENT_UNAVAILABLE` et **aucune donnée n'est supprimée**.
@@ -387,6 +399,7 @@ Données transmises à Paddle : `custom_data: { userId, plan, binding }` (`bindi
 | `VALIDATION_ERROR` | 400 | Corps, paramètres ou requête invalides |
 | `INVALID_EMAIL` | 400 | Format d'email refusé (inscription, mot de passe oublié) |
 | `INVALID_RESET_TOKEN` | 400 | Jeton de réinitialisation inconnu, expiré ou déjà utilisé |
+| `CONFIRMATION_REQUIRED` | 400 | Confirmation `SUPPRIMER` absente ou incorrecte pour un compte Google sans mot de passe |
 | `INVALID_SIGNATURE` / `INVALID_EVENT` | 400 | Webhook Paddle non signé, altéré, hors fenêtre ou mal formé |
 | `UNAUTHORIZED` | 401 | Session absente, expirée ou révoquée |
 | `INVALID_CREDENTIALS` | 401 | Email ou mot de passe incorrect |
@@ -394,7 +407,7 @@ Données transmises à Paddle : `custom_data: { userId, plan, binding }` (`bindi
 | `FORBIDDEN` | 403 | Action réservée au propriétaire ou à un administrateur |
 | `PAYWALL_REQUIRED` | 403 | Export d'intégration réservé aux offres Pro/Team |
 | `PLAN_LIMIT_REACHED` | 403 | Quota de l'offre atteint (rapports, équipes, membres) |
-| `INVALID_PASSWORD` | 403 | Mot de passe incorrect lors de la suppression du compte |
+| `INVALID_PASSWORD` | 403 | Mot de passe incorrect lors de la suppression du compte avec mot de passe |
 | `NOT_FOUND`, `REPORT_NOT_FOUND`, `TEAM_NOT_FOUND`, `PROJECT_NOT_FOUND`, `MEMBER_NOT_FOUND`, `USER_NOT_FOUND` | 404 | Ressource inexistante ou inaccessible |
 | `EMAIL_TAKEN` | 409 | Email déjà enregistré |
 | `TEAM_NAME_TAKEN`, `ALREADY_MEMBER` | 409 | Nom d'équipe déjà pris, utilisateur déjà membre |

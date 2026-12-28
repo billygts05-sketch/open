@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { LogController } from "fastify";
 import type { FastifyError } from "fastify";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
@@ -47,6 +47,11 @@ export async function buildApp(config: AppConfig, deps: AppDependencies = {}) {
     // Derrière un reverse proxy, lire l'IP réelle du client (rate limiting, journaux).
     trustProxy: config.trustProxy ?? false,
     bodyLimit: 128 * 1024,
+    // Ne jamais journaliser l'URL de retour OAuth Google : elle contient le code d'autorisation et l'état.
+    logController: new LogController({
+      disableRequestLogging: (request) =>
+        request.url.startsWith("/api/v1/auth/google/callback")
+    }),
     routerOptions: { ignoreTrailingSlash: true },
     // Rejette les propriétés inconnues au lieu de les retirer silencieusement.
     ajv: { customOptions: { removeAdditional: false } }
@@ -171,6 +176,7 @@ export async function buildApp(config: AppConfig, deps: AppDependencies = {}) {
     webOrigin: config.webOrigins[0],
     emailSender,
     paddle: config.paddle ?? null,
+    google: config.google ?? null,
     fetchImpl
   });
   registerReportRoutes(app, db);

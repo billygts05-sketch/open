@@ -34,6 +34,16 @@ export interface EmailConfig {
 }
 
 /**
+ * Connexion Google (OpenID Connect, flux code + PKCE). Absente = bouton masqué et routes désactivées.
+ * Le secret client reste uniquement côté serveur ; l'URI de retour doit pointer vers l'API sur l'origine publique.
+ */
+export interface GoogleAuthConfig {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
+
+/**
  * Reverse proxies de confiance devant l'API : désactivé ou liste d'adresses/plages
  * (IP, CIDR, ou plages nommées `loopback`, `linklocal`, `uniquelocal`).
  */
@@ -57,6 +67,8 @@ export interface AppConfig {
   pricing: PlanPrices;
   /** Configuration d'envoi d'emails (mot de passe oublié). Absente = réinitialisation par email désactivée. */
   email: EmailConfig | null;
+  /** Configuration Google OAuth. Absente = connexion Google désactivée. */
+  google?: GoogleAuthConfig | null;
 }
 
 const PLACEHOLDER_JWT_PATTERNS = [/remplacer-par/i, /change-me/i, /changez-moi/i];
@@ -70,6 +82,8 @@ const PADDLE_API_KEY_PATTERN = /^pdl_(live|sdbx)_apikey_[a-z\d]{26}_[A-Za-z\d]{2
 const PADDLE_WEBHOOK_SECRET_PATTERN = /^(?:pdl_)?ntfset_[A-Za-z0-9_]{8,200}$/;
 const PADDLE_PRICE_PATTERN = /^pri_[a-z0-9]{8,64}$/;
 const PADDLE_CLIENT_TOKEN_PATTERN = /^(test|live)_[A-Za-z0-9_]{8,200}$/;
+const GOOGLE_CLIENT_ID_PATTERN = /^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$/;
+const GOOGLE_CALLBACK_PATH = "/api/v1/auth/google/callback";
 
 function parsePriceCents(value: string | undefined, fallback: number, name: string): number {
   const raw = (value ?? "").trim();
@@ -154,6 +168,79 @@ function isLoopbackHostname(hostname: string): boolean {
   const host = hostname.toLowerCase();
 
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+}
+
+function parseGoogleConfig(
+  env: NodeJS.ProcessEnv,
+  webOrigins: string[],
+  nodeEnv: string
+): GoogleAuthConfig | null {
+  const clientId = (env.GOOGLE_CLIENT_ID ?? "").trim();
+  const clientSecret = (env.GOOGLE_CLIENT_SECRET ?? "").trim();
+  const rawRedirectUri = (env.GOOGLE_REDIRECT_URI ?? "").trim();
+
+  if (clientId === "" && clientSecret === "" && rawRedirectUri === "") {
+    return null;
+  }
+
+  if (clientId === "" || clientSecret === "") {
+    throw new Error(
+      "GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET doivent être définis ensemble (ou laissés vides pour désactiver la connexion Google)."
+    );
+  }
+
+  if (clientId.length > 256 || !GOOGLE_CLIENT_ID_PATTERN.test(clientId)) {
+    throw new Error(
+      "GOOGLE_CLIENT_ID doit être un identifiant client Google valide (…apps.googleusercontent.com)."
+    );
+  }
+
+  if (
+    clientSecret.length < 8 ||
+    clientSecret.length > 256 ||
+    /[\s\u0000-\u001f\u007f]/.test(clientSecret)
+  ) {
+    throw new Error("GOOGLE_CLIENT_SECRET est invalide.");
+  }
+
+  const redirectUri = rawRedirectUri || `${webOrigins[0]}${GOOGLE_CALLBACK_PATH}`;
+  let callbackUrl: URL;
+
+  try {
+    callbackUrl = new URL(redirectUri);
+  } catch {
+    throw new Error(
+      `GOOGLE_REDIRECT_URI doit être une URL valide (par défaut ${webOrigins[0]}${GOOGLE_CALLBACK_PATH}).`
+    );
+  }
+
+  if (
+    callbackUrl.username.length > 0 ||
+    callbackUrl.password.length > 0 ||
+    callbackUrl.search.length > 0 ||
+    callbackUrl.hash.length > 0 ||
+    callbackUrl.pathname !== GOOGLE_CALLBACK_PATH
+  ) {
+    throw new Error(
+      `GOOGLE_REDIRECT_URI doit pointer exactement vers ${GOOGLE_CALLBACK_PATH}, sans identifiants, requête ni fragment.`
+    );
+  }
+
+  if (!webOrigins.includes(callbackUrl.origin)) {
+    throw new Error(
+      "GOOGLE_REDIRECT_URI doit utiliser l'une des origines autorisées de CORS_ORIGIN (même origine que l'interface)."
+    );
+  }
+
+  if (nodeEnv === "production" && callbackUrl.protocol !== "https:" && !isLoopbackHostname(callbackUrl.hostname)) {
+    throw new Error("GOOGLE_REDIRECT_URI doit utiliser HTTPS en production (hors hôte local).");
+  }
+
+  return {
+    clientId,
+    clientSecret,
+    redirectUri: callbackUrl.toString()
+  };
 }
 
 function parsePort(value: string | undefined): number {
@@ -414,6 +501,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       proCents: parsePriceCents(env.PRICE_PRO_MONTHLY, DEFAULT_PRO_PRICE_CENTS, "PRICE_PRO_MONTHLY"),
       teamCents: parsePriceCents(env.PRICE_TEAM_MONTHLY, DEFAULT_TEAM_PRICE_CENTS, "PRICE_TEAM_MONTHLY")
     },
-    email: parseEmailConfig(env)
+    email: parseEmailConfig(env),
+    google: parseGoogleConfig(env, webOrigins, nodeEnv)
   };
 }
