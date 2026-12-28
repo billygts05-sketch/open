@@ -93,7 +93,7 @@ curl -fsS http://127.0.0.1:8080/health
 | `PRICE_PRO_MONTHLY`, `PRICE_TEAM_MONTHLY` | Prix affichés dans l'interface et le catalogue public, en euros HT par mois et par compte (forfait) (`9`, `9.90` ou `12,50` ; 0 à 10 000). Défauts : `9` et `29`. À aligner sur les prix réels configurés dans Paddle (la TVA est ajoutée par Paddle au paiement). |
 | `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM` | Réinitialisation de mot de passe par email (Resend ou Brevo). Les trois vont ensemble ; vides = fonction désactivée (`503 EMAIL_DISABLED`, lien masqué dans l'interface). Voir « Emails transactionnels ». |
 | `VITE_API_URL` | Vide par défaut (même origine, recommandé). Toute variable `VITE_*` est visible dans le navigateur : aucun secret. |
-| `VITE_LEGAL_*` | Informations publiques affichées sur les pages légales (éditeur, immatriculation, hébergeur, médiateur, email de contact). Intégrées au **build** de l'image web : reconstruire `web` après modification. Une valeur vide affiche « À compléter ». |
+| `VITE_LEGAL_*` | Informations publiques affichées sur les pages légales (éditeur, immatriculation, hébergeur, médiateur, email de contact). Intégrées au **build** de l'image web : reconstruire `web` après modification. Une valeur vide affiche « Non communiqué ». |
 
 Validation au démarrage (`NODE_ENV=production`) : `CORS_ORIGIN` (donc `PUBLIC_URL`) doit être en HTTPS hors hôte local, `DATABASE_PATH` ne peut pas être `:memory:`, les variables Paddle partielles, invalides ou incohérentes (environnement, jeton client, préfixe de clé) sont refusées, les variables email partielles ou invalides et les prix hors bornes aussi, `TRUST_PROXY` doit être `false` ou une liste de proxies valides. Un échec de configuration arrête le serveur avec un message explicite dans les journaux.
 
@@ -229,7 +229,7 @@ Pour que les emails arrivent en boîte de réception plutôt qu'en spam, publier
 - [ ] `infra/docker/.env` renseigné : `PUBLIC_URL` en HTTPS, `JWT_SECRET` et `INTEGRATIONS_ENCRYPTION_KEY` aléatoires, `SITE_ADDRESS`.
 - [ ] Stack lancée avec `docker-compose.tls.yml` ; `https://<domaine>/health` répond `{"status":"ok"}`.
 - [ ] Paddle Live configuré (compte validé, lien de paiement par défaut et domaine approuvé `https://<domaine>/`, jeton client Paddle.js, clé API aux permissions minimales, prix Pro/Team, destination de notification `subscription.*` et secret) ; `billingEnabled: true` et `teamPlanAvailable` attendu ; `PRICE_PRO_MONTHLY`/`PRICE_TEAM_MONTHLY` alignés sur les prix Paddle ; parcours de paiement et portail testés en sandbox puis en live.
-- [ ] Identité légale renseignée (`VITE_LEGAL_*`), image web reconstruite, pages Mentions légales / CGU / Confidentialité / Cookies relues et validées (juriste) ; plus aucun « À compléter » visible.
+- [ ] Identité légale renseignée (`VITE_LEGAL_*`), image web reconstruite, pages Mentions légales / CGU / Confidentialité / Cookies relues et validées (juriste) ; plus aucun « Non communiqué » visible.
 - [ ] Emails configurés (`EMAIL_*`), SPF/DKIM/DMARC publiés, réinitialisation de mot de passe testée de bout en bout (`passwordResetEnabled: true`).
 - [ ] Supervision externe sur `https://<domaine>/health` avec alerte configurée ; journaux vérifiés (aucun secret).
 - [ ] Sauvegarde initiale effectuée et restauration testée.

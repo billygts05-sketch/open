@@ -111,7 +111,7 @@ const PROVIDERS: ProviderUi[] = [
       {
         key: "teamId",
         label: "Identifiant d'équipe",
-        placeholder: "UUID de l'équipe Linear",
+        placeholder: "Identifiant de l'équipe Linear",
         type: "text",
         maxLength: 36
       },
@@ -267,9 +267,9 @@ export function IntegrationsPanel({
         <div>
           <h2 id="integrations-title">Intégrations</h2>
           <p className="hint account-intro">
-            Connectez un outil de suivi pour exporter vos rapports enregistrés. Les jetons sont
-            chiffrés et ne sont jamais réaffichés. L'export vers ces outils est réservé à l'offre
-            Pro.
+            Connectez un outil de suivi pour exporter vos rapports enregistrés. Les identifiants
+            sont conservés de façon sécurisée et ne sont jamais réaffichés. L'export vers ces
+            outils est réservé à l'offre Pro.
           </p>
         </div>
       </div>
@@ -284,9 +284,7 @@ export function IntegrationsPanel({
       </p>
 
       {!enabled ? (
-        <p className="hint">
-          Les intégrations sont désactivées sur ce serveur (clé de chiffrement absente).
-        </p>
+        <p className="hint">Les intégrations sont momentanément indisponibles.</p>
       ) : (
         <ul className="integration-list">
           {PROVIDERS.map((ui) => {

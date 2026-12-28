@@ -354,30 +354,32 @@ function Confidentialite() {
       <h2>2. Données traitées</h2>
       <ul>
         <li>
-          <strong>Compte :</strong> adresse email, mot de passe stocké sous forme de condensat
-          (scrypt), date de création du compte et version de session.
+          <strong>Compte :</strong> adresse email, mot de passe conservé sous forme sécurisée et
+          irréversible, date de création du compte et informations nécessaires à la gestion des
+          sessions.
         </li>
         <li>
           <strong>Contenus :</strong> rapports de bugs enregistrés (titre, gravité, environnement,
           étapes, résultats attendu et obtenu, preuves, impact), équipes, rôles et projets.
         </li>
         <li>
-          <strong>Intégrations :</strong> fournisseur, configuration nécessaire au
-          fonctionnement, date de mise à jour et secret chiffré côté serveur (AES-256). Les
-          secrets ne sont jamais renvoyés en clair.
+          <strong>Intégrations :</strong> fournisseur, configuration nécessaire au fonctionnement
+          et date de mise à jour. Les identifiants d'intégration sont conservés sous forme
+          chiffrée et ne sont jamais réaffichés en clair.
         </li>
         <li>
           <strong>Abonnement :</strong> offre active, statut, fin de période en cours et
-          identifiants techniques de facturation Paddle (client et abonnement).
+          identifiants de facturation Paddle (client et abonnement).
         </li>
         <li>
-          <strong>Réinitialisation du mot de passe :</strong> empreinte SHA-256 du jeton, date
-          d'expiration (30 minutes) ; le jeton en clair n'est pas conservé.
+          <strong>Réinitialisation du mot de passe :</strong> empreinte du lien de
+          réinitialisation et date d'expiration (30 minutes) ; le lien en clair n'est pas
+          conservé.
         </li>
         <li>
-          <strong>Journaux techniques :</strong> adresse IP, date, méthode et URL des requêtes,
-          code de réponse et erreurs, à des fins de sécurité et de bon fonctionnement. Les mots
-          de passe, jetons de session, cookies et secrets sont exclus des journaux.
+          <strong>Journaux de fonctionnement :</strong> adresse IP, date, méthode et adresse des
+          requêtes, code de réponse et erreurs, à des fins de sécurité et de bon fonctionnement.
+          Les mots de passe, cookies et identifiants confidentiels sont exclus des journaux.
         </li>
       </ul>
 
@@ -410,12 +412,12 @@ function Confidentialite() {
         </li>
         <li>Jetons de réinitialisation de mot de passe : 30 minutes, puis suppression.</li>
         <li>
-          Événements de webhook de facturation (identifiant, type, date) : 30 jours, pour
-          garantir l'idempotence du traitement.
+          Notifications de paiement envoyées par Paddle (identifiant, type, date) : 30 jours,
+          pour éviter les doublons de traitement.
         </li>
         <li>
-          Journaux techniques : durée strictement nécessaire à la sécurité et au diagnostic, puis
-          rotation ou effacement.
+          Journaux de fonctionnement : durée strictement nécessaire à la sécurité et au
+          diagnostic, puis rotation ou effacement.
         </li>
         <li>
           Documents comptables et de facturation : conservés par Paddle et l'éditeur pendant la
@@ -432,8 +434,8 @@ function Confidentialite() {
           facturation et la gestion des abonnements ;
         </li>
         <li>
-          le fournisseur d'emails transactionnels configuré par l'éditeur (Resend ou Brevo), pour
-          l'envoi des liens de réinitialisation de mot de passe ;
+          le fournisseur d'emails transactionnels retenu par l'éditeur, pour l'envoi des liens de
+          réinitialisation de mot de passe ;
         </li>
         <li>
           les fournisseurs d'intégration (GitHub, Jira, Linear, Slack), uniquement lorsque
@@ -480,10 +482,10 @@ function Confidentialite() {
 
       <h2>8. Sécurité</h2>
       <p>
-        BugClear met en œuvre des mesures techniques et organisationnelles adaptées : mots de
-        passe hachés avec sel (scrypt), cookies de session httpOnly et SameSite=Strict, protection
-        CSRF, chiffrement des secrets d'intégration, HTTPS en production, limitation de débit,
-        validation systématique des données et journalisation sans secrets.
+        BugClear met en œuvre des mesures techniques et organisationnelles adaptées : protection
+        des mots de passe par hachage, cookies de session sécurisés, protection contre les
+        requêtes frauduleuses, chiffrement des identifiants d'intégration, HTTPS, limitation de
+        débit, validation systématique des données et journalisation sans données sensibles.
       </p>
 
       <h2>9. Cookies</h2>
@@ -533,7 +535,8 @@ function Cookies() {
               </td>
               <td data-label="Durée">7 jours</td>
               <td data-label="Caractéristiques">
-                HttpOnly, SameSite=Strict, Secure en HTTPS. Jamais accessible en JavaScript.
+                Cookie sécurisé, inaccessible aux scripts de la page, transmis uniquement via
+                HTTPS.
               </td>
             </tr>
             <tr>
@@ -542,11 +545,11 @@ function Cookies() {
               </td>
               <td data-label="Finalité">
                 Protéger les actions sensibles (enregistrement, suppression, paiement) contre les
-                attaques CSRF.
+                requêtes frauduleuses.
               </td>
               <td data-label="Durée">7 jours</td>
               <td data-label="Caractéristiques">
-                SameSite=Strict, Secure en HTTPS, jeton aléatoire vérifié côté serveur.
+                Cookie sécurisé, transmis uniquement via HTTPS, vérifié à chaque action sensible.
               </td>
             </tr>
           </tbody>
@@ -559,11 +562,10 @@ function Cookies() {
 
       <h2>3. Stockage local du navigateur</h2>
       <p>
-        La clé <code>bugclear.draft.v1</code> conserve votre brouillon de rapport dans le stockage
-        local de votre navigateur, uniquement si vous cliquez sur « Sauvegarder le brouillon ».
-        Cette donnée ne quitte pas votre appareil et n'est pas transmise au serveur. Vous pouvez
-        l'effacer avec le bouton « Effacer » du formulaire ou en vidant les données du site dans
-        votre navigateur.
+        Le stockage local de votre navigateur conserve votre brouillon de rapport, uniquement si
+        vous cliquez sur « Sauvegarder le brouillon ». Cette donnée reste sur votre appareil et
+        n'est pas transmise à BugClear. Vous pouvez l'effacer avec le bouton « Effacer » du
+        formulaire ou en vidant les données du site dans votre navigateur.
       </p>
 
       <h2>4. Gérer ou supprimer les cookies</h2>
@@ -632,13 +634,6 @@ export function LegalPage({ page }: LegalPageProps) {
         <p className="legal-updated">Dernière mise à jour : {LEGAL_LAST_UPDATED}</p>
 
         <LegalNav page={page} />
-
-        <p className="legal-notice" role="note">
-          Ce document est un modèle informatif à adapter à votre situation et à faire valider par
-          un professionnel du droit avant publication. Les mentions « À compléter » correspondent
-          aux informations d'identité de l'éditeur ou de l'hébergeur à renseigner dans la
-          configuration du site.
-        </p>
 
         <div className="legal-content">
           {page === "mentions-legales" ? (

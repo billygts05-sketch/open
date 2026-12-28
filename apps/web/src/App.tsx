@@ -299,7 +299,7 @@ export default function App() {
     if (!catalog.billingEnabled || !isValidPaddleClientToken(token)) {
       handledPaddleCheckout.current = true;
       stripCheckoutParam();
-      showStatus("Le paiement en ligne n'est pas disponible sur ce serveur.", true);
+      showStatus("Le paiement en ligne n'est pas disponible pour le moment.", true);
       return;
     }
 

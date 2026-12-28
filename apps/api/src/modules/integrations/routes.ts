@@ -41,7 +41,7 @@ function sendDisabled(reply: FastifyReply): void {
   reply.code(503).send({
     error: {
       code: "INTEGRATIONS_DISABLED",
-      message: "Les intégrations ne sont pas configurées sur ce serveur."
+      message: "Les intégrations sont momentanément indisponibles."
     }
   });
 }

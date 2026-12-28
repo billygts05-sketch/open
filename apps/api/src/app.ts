@@ -112,7 +112,7 @@ export async function buildApp(config: AppConfig, deps: AppDependencies = {}) {
       return reply.code(500).send({
         error: {
           code: "INTERNAL_ERROR",
-          message: "Erreur interne du serveur."
+          message: "Une erreur inattendue est survenue. Réessayez plus tard."
         }
       });
     }

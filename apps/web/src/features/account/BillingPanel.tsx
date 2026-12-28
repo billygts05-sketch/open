@@ -94,7 +94,7 @@ export function BillingPanel({
           : isTrustedPaddleCheckoutUrl(result.url);
 
       if (!trusted) {
-        setError("Réponse du service de paiement invalide.");
+        setError("Le service de paiement n'a pas renvoyé une réponse valide. Réessayez.");
         return;
       }
 
@@ -154,8 +154,8 @@ export function BillingPanel({
         <div className="billing-summary">
           {!billing.billingEnabled ? (
             <p className="hint">
-              La facturation en ligne n'est pas configurée sur ce serveur. L'export vers les
-              intégrations reste réservé aux offres Pro et Team.
+              Le paiement en ligne n'est pas encore disponible. L'export vers les intégrations
+              reste réservé aux offres Pro et Team.
             </p>
           ) : null}
 

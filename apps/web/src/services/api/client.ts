@@ -186,7 +186,7 @@ function extractApiError(payload: unknown, status: number): ApiError {
       const message =
         typeof candidate.message === "string" && candidate.message.length > 0
           ? candidate.message.slice(0, 300)
-          : "La requête a échoué.";
+          : "L'action n'a pas abouti. Réessayez.";
       const code =
         typeof candidate.code === "string" && candidate.code.length > 0
           ? candidate.code.slice(0, 60)
@@ -196,7 +196,7 @@ function extractApiError(payload: unknown, status: number): ApiError {
     }
   }
 
-  return new ApiError("La requête a échoué.", "REQUEST_FAILED", status);
+  return new ApiError("L'action n'a pas abouti. Réessayez.", "REQUEST_FAILED", status);
 }
 
 async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -232,11 +232,11 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
-        throw new ApiError("Le serveur met trop de temps à répondre.", "TIMEOUT", 0);
+        throw new ApiError("BugClear met trop de temps à répondre.", "TIMEOUT", 0);
       }
 
       throw new ApiError(
-        "Impossible de joindre le serveur. Vérifiez votre connexion.",
+        "Impossible de joindre BugClear. Vérifiez votre connexion.",
         "NETWORK_ERROR",
         0
       );

@@ -59,7 +59,7 @@ services:
       dockerfile: infra/docker/web.Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-}
-        # Informations légales publiques intégrées au build (vide = « À compléter »).
+        # Informations légales publiques intégrées au build (vide = « Non communiqué »).
         VITE_LEGAL_PUBLISHER_NAME: ${VITE_LEGAL_PUBLISHER_NAME:-}
         VITE_LEGAL_PUBLISHER_FORM: ${VITE_LEGAL_PUBLISHER_FORM:-}
         VITE_LEGAL_PUBLISHER_CAPITAL: ${VITE_LEGAL_PUBLISHER_CAPITAL:-}

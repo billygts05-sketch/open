@@ -49,8 +49,8 @@ export function PricingPage({
         <>
           {!catalog.billingEnabled ? (
             <p className="hint pricing-note">
-              Le paiement en ligne n'est pas encore activé sur ce serveur : les offres payantes ne
-              peuvent pas être souscrites pour le moment.
+              Le paiement en ligne n'est pas encore disponible : les offres payantes ne peuvent
+              pas être souscrites pour le moment.
             </p>
           ) : null}
 

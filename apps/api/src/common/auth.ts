@@ -125,7 +125,7 @@ export function createAuthenticate(db: Database) {
       return reply.code(403).send({
         error: {
           code: "CSRF_INVALID",
-          message: "Jeton de protection CSRF manquant ou invalide."
+          message: "La page a expiré. Rechargez-la et réessayez."
         }
       });
     }

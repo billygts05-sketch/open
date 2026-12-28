@@ -269,7 +269,7 @@ export function AccountPanel({
                 }}
                 placeholder={`${MIN_PASSWORD_LENGTH} caractères minimum`}
               />
-              <span className="hint">12 caractères minimum. Jamais stocké en clair.</span>
+              <span className="hint">12 caractères minimum. Utilisez un mot de passe unique.</span>
             </label>
           </div>
 
@@ -337,10 +337,7 @@ export function AccountPanel({
                 }}
                 placeholder="vous@exemple.com"
               />
-              <span className="hint">
-                Pour ne pas révéler quels comptes existent, la réponse est identique que
-                l'adresse soit enregistrée ou non.
-              </span>
+              <span className="hint">Vérifiez aussi vos courriers indésirables.</span>
             </label>
           </div>
 

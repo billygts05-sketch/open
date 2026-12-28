@@ -16,7 +16,7 @@ COPY apps/web/src ./src
 ARG VITE_API_URL=""
 ENV VITE_API_URL=${VITE_API_URL}
 
-# Informations légales publiques (intégrées au build ; vide = « À compléter » sur les pages légales).
+# Informations légales publiques (intégrées au build ; vide = « Non communiqué » sur les pages légales).
 ARG VITE_LEGAL_PUBLISHER_NAME=""
 ARG VITE_LEGAL_PUBLISHER_FORM=""
 ARG VITE_LEGAL_PUBLISHER_CAPITAL=""

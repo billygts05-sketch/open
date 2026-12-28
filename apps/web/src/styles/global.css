@@ -691,16 +691,6 @@ textarea[aria-invalid="true"] {
   color: var(--ink);
 }
 
-.legal-notice {
-  margin: 0 0 18px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fbfaf6;
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .legal-content h2 {
   margin: 22px 0 8px;
   font-size: 17px;

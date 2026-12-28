@@ -58,7 +58,7 @@ export function AccountDataPanel({
     try {
       const data = await exportAccountData();
       downloadJson(data);
-      setNotice("Export téléchargé : données du compte, rapports, équipes, projets et intégrations (sans secrets).");
+      setNotice("Export téléchargé : compte, rapports, équipes, projets et intégrations (sans identifiants).");
     } catch (caught) {
       handleError(caught, "Impossible d'exporter vos données pour le moment.");
     } finally {
@@ -142,9 +142,9 @@ export function AccountDataPanel({
           <h3 className="account-data-heading">Export des données</h3>
           <p className="account-data-text">
             Le fichier JSON contient votre adresse email, la date de création du compte, vos
-            rapports, vos équipes et projets, la liste de vos intégrations (sans secrets ni clés)
+            rapports, vos équipes et projets, la liste de vos intégrations (sans identifiants)
             et l'état de votre offre (sans identifiants de facturation Paddle). Il est généré à
-            la demande et n'est pas conservé sur le serveur.
+            la demande et n'est pas conservé après le téléchargement.
           </p>
           <p className="account-data-text">
             Consultez la page{" "}

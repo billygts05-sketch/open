@@ -83,7 +83,7 @@ function sendBillingDisabled(reply: FastifyReply): void {
   reply.code(503).send({
     error: {
       code: "BILLING_DISABLED",
-      message: "La facturation en ligne n'est pas configurée sur ce serveur."
+      message: "Le paiement en ligne n'est pas disponible pour le moment."
     }
   });
 }
@@ -101,7 +101,7 @@ function sendInvalidSignature(reply: FastifyReply): void {
   reply.code(400).send({
     error: {
       code: "INVALID_SIGNATURE",
-      message: "Signature de webhook invalide."
+      message: "Signature invalide."
     }
   });
 }
@@ -425,7 +425,7 @@ export async function registerBillingRoutes(
         return reply.code(409).send({
           error: {
             code: "PLAN_UNAVAILABLE",
-            message: "L'offre Team n'est pas disponible à l'achat sur ce serveur."
+            message: "L'offre Team n'est pas disponible à l'achat pour le moment."
           }
         });
       }
@@ -442,7 +442,7 @@ export async function registerBillingRoutes(
           error: {
             code: "ALREADY_SUBSCRIBED",
             message:
-              "Un abonnement est déjà en cours sur ce compte. Gérez-le depuis le portail."
+              "Un abonnement est déjà en cours sur ce compte. Gérez-le depuis « Gérer mon abonnement »."
           }
         });
       }

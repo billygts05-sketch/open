@@ -239,7 +239,7 @@ export function registerAuthRoutes(
         return reply.code(503).send({
           error: {
             code: "EMAIL_DISABLED",
-            message: "La réinitialisation par email n'est pas configurée sur ce serveur."
+            message: "La réinitialisation par email est momentanément indisponible."
           }
         });
       }
